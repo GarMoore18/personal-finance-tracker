@@ -48,6 +48,7 @@ export function mappingProblem(mapping: Mapping) {
 
 export function reviewExpenses(
   source: ImportSource, mapping: Mapping, categories: Category[], corrections: ReadonlyMap<string, ReviewValues>,
+  defaultCategory = '',
 ): ReviewedRow[] {
   const categoryByName = new Map<string, string | null>();
   const categoryById = new Map<string, string>();
@@ -63,8 +64,8 @@ export function reviewExpenses(
     const description = (corrected?.description ?? cells[mapping.description] ?? '').trim();
     const notes = (corrected?.notes ?? cells[mapping.notes] ?? '').trim();
     const originalCategory = cells[mapping.category]?.trim() ?? '';
-    const categoryId = corrected ? corrected.categoryId : categoryByName.get(originalCategory.toLowerCase());
-    const category = corrected ? categoryById.get(corrected.categoryId) ?? '' : originalCategory;
+    const categoryId = corrected ? corrected.categoryId : defaultCategory || categoryByName.get(originalCategory.toLowerCase());
+    const category = corrected || defaultCategory ? categoryById.get(categoryId ?? '') ?? '' : originalCategory;
     const normalized = normalizeUsdAmount(amount.startsWith('.') ? '0' + amount : amount);
     const row = { id, number, date, amount, description, category, categoryId: categoryId ?? '', notes };
 

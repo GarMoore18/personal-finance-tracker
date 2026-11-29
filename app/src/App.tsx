@@ -115,7 +115,7 @@ export function App({ signOut, client, owner }: { signOut: ReactNode; client: Su
         )}
         {page.id === 'accounts' && <AccountsPage client={client} />}
         {page.id === 'categories' && <CategorySettings client={client} />}
-        {page.id === 'import' && <ExpenseImportPage client={client} />}
+        {page.id === 'import' && <ExpenseImportPage client={client} owner={owner} />}
         {page.id === 'export' && <DataExportPage client={client} />}
         {page.id === 'receipts' && <Suspense fallback={<p role="status">Loading receipt review…</p>}>
           <ReceiptReviewPage client={client} owner={owner} />

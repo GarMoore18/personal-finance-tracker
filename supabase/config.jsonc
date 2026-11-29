@@ -14,5 +14,8 @@
     "site_url": "http://localhost:5173",
     "enable_signup": false,
     "enable_anonymous_sign_ins": false
+  },
+  "functions": {
+    "extract-statement": { "verify_jwt": true }
   }
 }

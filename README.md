@@ -25,6 +25,8 @@ For Excel, use an unencrypted `.xlsx` workbook up to 5 MB. Review and confirm on
 
 Ledger flags possible duplicates with the same date, amount, and description, ignoring letter case and extra whitespace. It compares each row with earlier rows in the review and expenses already saved for those dates. Choose **Keep** or **Skip** for each flagged row before importing.
 
+For a text PDF statement, choose the PDF and click **Extract PDF rows**. Ledger reads date, description, and a single USD amount on the same line, using `YYYY-MM-DD` or `MM/DD/YYYY` dates with a year. The limit is 2 MB, 15 pages, and 250 candidate rows. Use **Open original PDF** to check expense direction and skipped lines. Assign categories, correct or remove candidates, and confirm before saving. Use a bank CSV export for scanned PDFs or statements with unsupported layouts. PDF extraction requires the private statement bucket migration and the `extract-statement` Edge Function on the target Supabase environment.
+
 Under **More → Receipt review**, open a JPEG, PNG, or WebP up to 8 MB and use **Start expense** to enter its details by hand. The image stays in the browser until you choose **Save private copy**. Saved images can be reopened or deleted from the same page, independently of expense records. The `private_receipt_storage` migration enables private copies on a Supabase environment. The manual flow makes no OCR or AI calls.
 
 Under **More → Export data**, download all expenses or account balances as CSV or Excel. Accounts include the balance observation date, group, and archive status. Downloaded values use USD, and dates use ISO format (`YYYY-MM-DD`). CSV adds an apostrophe to formula-like text to prevent spreadsheet execution. Excel preserves that text in string cells.

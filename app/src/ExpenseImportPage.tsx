@@ -6,14 +6,19 @@ import { ImportRowEditor } from './ImportRowEditor';
 import { findDuplicates, loadSavedMatches } from './importDuplicates';
 import { readExcel } from './excelImport';
 import type { Worksheet } from './excelImport';
+import { readStatement, removeStatement } from './statementImport';
 
 const pageSize = 10;
 type DuplicateChoice = { key: string; action: 'keep' | 'skip' };
 type DuplicateLookup = { key: string; matches: Set<string> | null };
 
-export function ExpenseImportPage({ client }: { client: SupabaseClient }) {
+export function ExpenseImportPage({ client, owner }: { client: SupabaseClient; owner: string }) {
   const [source, setSource] = useState<ImportSource>();
-  const [upload, setUpload] = useState<{ name: string; worksheets?: Worksheet[] }>();
+  const [upload, setUpload] = useState<{ name: string; worksheets?: Worksheet[]; pdfSkipped?: number }>();
+  const [statement, setStatement] = useState<File>();
+  const [statementPreview, setStatementPreview] = useState('');
+  const [retainedPath, setRetainedPath] = useState<string>();
+  const [defaultCategory, setDefaultCategory] = useState('');
   const [worksheet, setWorksheet] = useState(-1);
   const [completedWorksheets, setCompletedWorksheets] = useState(() => new Set<number>());
   const [mapping, setMapping] = useState<Mapping>();
@@ -36,6 +41,16 @@ export function ExpenseImportPage({ client }: { client: SupabaseClient }) {
   const [choices, setChoices] = useState(() => new Map<string, DuplicateChoice>());
   const pending = useRef(false);
   const editTrigger = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!statement) {
+      setStatementPreview('');
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([statement], { type: 'application/pdf' }));
+    setStatementPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [statement]);
 
   useEffect(() => {
     if (!upload) return;
@@ -70,6 +85,8 @@ export function ExpenseImportPage({ client }: { client: SupabaseClient }) {
     setSavedCount(0);
     setWorksheet(-1);
     setCompletedWorksheets(new Set());
+    setStatement(undefined);
+    setDefaultCategory('');
     startReview();
     const extension = file.name.split('.').pop()?.toLowerCase();
     try {
@@ -91,8 +108,10 @@ export function ExpenseImportPage({ client }: { client: SupabaseClient }) {
         }
         startReview(parsed);
         setUpload({ name: file.name });
+      } else if (extension === 'pdf') {
+        setStatement(file);
       } else {
-        setError('Choose a .csv or .xlsx file.');
+        setError('Choose a .csv, .xlsx, or .pdf file.');
       }
     } catch {
       setError(extension === 'xlsx'
@@ -105,12 +124,12 @@ export function ExpenseImportPage({ client }: { client: SupabaseClient }) {
 
   const columnError = mapping ? mappingProblem(mapping) : '';
   const review = useMemo(() => source && mapping && !columnError && categories
-    ? reviewExpenses(source, mapping, categories, corrections).filter(({ id }) => !removed.has(id))
-    : [], [source, mapping, columnError, categories, corrections, removed]);
+    ? reviewExpenses(source, mapping, categories, corrections, defaultCategory).filter(({ id }) => !removed.has(id))
+    : [], [source, mapping, columnError, categories, corrections, defaultCategory, removed]);
   const problems = review.filter(({ problem }) => problem);
   const datesKey = useMemo(() => [...new Set(review.flatMap(({ expense }) =>
     expense ? [expense.occurred_on] : []))].sort().join(','), [review]);
-  const lookupKey = JSON.stringify([source?.rows[0].id, datesKey, lookupAttempt]);
+  const lookupKey = JSON.stringify([source?.rows[0]?.id, datesKey, lookupAttempt]);
 
   useEffect(() => {
     if (!datesKey) return;
@@ -143,7 +162,25 @@ export function ExpenseImportPage({ client }: { client: SupabaseClient }) {
   const canImport = !!currentLookup?.matches && expenses.length > 0 && !problems.length && !unresolved && !editing;
   const importCount = expenses.length + problems.length;
   const worksheets = upload?.worksheets;
-  const rowLabel = worksheets ? 'worksheet row' : 'CSV row';
+  const reviewingStatement = upload?.pdfSkipped !== undefined;
+  const rowLabel = reviewingStatement ? 'statement row' : worksheets ? 'worksheet row' : 'CSV row';
+
+  async function extractPdf(file: File) {
+    setReading(true);
+    setError('');
+    try {
+      const result = await readStatement(client, owner, file);
+      if ('issue' in result) {
+        setError(result.issue);
+        setRetainedPath(result.retainedPath);
+        return;
+      }
+      startReview(result.source);
+      setUpload({ name: file.name, pdfSkipped: result.skipped });
+    } finally {
+      setReading(false);
+    }
+  }
 
   function closeEditor() {
     setEditing(undefined);
@@ -172,6 +209,7 @@ export function ExpenseImportPage({ client }: { client: SupabaseClient }) {
         setWorksheet(-1);
       } else {
         setUpload(undefined);
+        setStatement(undefined);
       }
     } catch {
       setUnconfirmed(true);
@@ -185,15 +223,28 @@ export function ExpenseImportPage({ client }: { client: SupabaseClient }) {
   return (
     <section className="panel csv-import" aria-label="Expense import">
       <label className="csv-file">Expense file
-        <input type="file" accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          disabled={reading || editingLocked}
+        <input type="file" accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.pdf,application/pdf"
+          disabled={reading || editingLocked || !!retainedPath}
           onChange={(event) => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = '';
             if (file) void chooseFile(file);
           }} />
       </label>
-      <p className="form-help">Choose a CSV or Excel (.xlsx) file with a header row and USD amounts.</p>
+      <p className="form-help">Choose a CSV, Excel (.xlsx), or text PDF with USD amounts.</p>
+      {statement && <div className="csv-row-actions">
+        {!reviewingStatement && <button type="button" className="button-secondary" disabled={reading || !!retainedPath}
+          onClick={() => void extractPdf(statement)}>Extract PDF rows</button>}
+        {statementPreview && <a className="action" href={statementPreview} target="_blank" rel="noreferrer">Open original PDF</a>}
+      </div>}
+      {retainedPath && <div role="alert">
+        <p>Ledger could not remove the temporary private PDF.</p>
+        <button type="button" className="button-secondary" disabled={reading} onClick={async () => {
+          setReading(true);
+          if (await removeStatement(client, retainedPath)) setRetainedPath(undefined);
+          setReading(false);
+        }}>Retry removal</button>
+      </div>}
       {reading && <p role="status">Reading file…</p>}
       {error && <p className="notice-error" role="alert">{error}</p>}
       {savedCount > 0 && <p role="status">Imported {savedCount} {savedCount === 1 ? 'expense' : 'expenses'}. <a href="#/activity">View Activity</a></p>}
@@ -217,7 +268,7 @@ export function ExpenseImportPage({ client }: { client: SupabaseClient }) {
         {worksheets.length > 1 && <p className="form-help">Import one worksheet at a time. Switching worksheets clears this review.</p>}
       </div>}
       {source && mapping && <>
-        <fieldset className="csv-mapping group-form" disabled={editingLocked}>
+        {!reviewingStatement && <fieldset className="csv-mapping group-form" disabled={editingLocked}>
           <legend>Match columns</legend>
           {fields.map(({ id, label }) => (
             <label key={id}>{label}
@@ -233,7 +284,18 @@ export function ExpenseImportPage({ client }: { client: SupabaseClient }) {
               </select>
             </label>
           ))}
-        </fieldset>
+        </fieldset>}
+        {reviewingStatement && <div className="group-form">
+          <p>Check the date, amount, and expense direction against the original PDF. Remove payments, credits, or other rows that are not expenses.</p>
+          {!!upload?.pdfSkipped && <p>Ledger could not read {upload.pdfSkipped} {upload.pdfSkipped === 1 ? 'possible transaction line' : 'possible transaction lines'}. Check the original for missing expenses.</p>}
+          {categories && <label>Default category
+            <select value={defaultCategory} disabled={editingLocked}
+              onChange={(event) => setDefaultCategory(event.currentTarget.value)}>
+              <option value="">Choose categories individually</option>
+              {categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            </select>
+          </label>}
+        </div>}
         {columnError && <p role="status">{columnError}</p>}
         {!categories && !categoryError && <p role="status">Loading categories…</p>}
         {categoryError && <div role="alert">
