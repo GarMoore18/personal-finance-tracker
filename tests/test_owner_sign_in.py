@@ -353,6 +353,8 @@ def test_manual_expense(url, browser, viewport):
     duplicate_offsets = []
     report_offsets, report_balance_reads = [], []
     receipt_uploads, stored_receipts = [], {}
+    statement_paths = []
+    staged_statements = set()
     receipt_png = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXM0AAAAASUVORK5CYII=')
 
     category_requests = 0
@@ -373,6 +375,28 @@ def test_manual_expense(url, browser, viewport):
                 'refresh_token': 'synthetic-refresh-token', 'user': USER})
         elif path == '/auth/v1/user':
             route.fulfill(headers=headers, json=USER)
+        elif path.startswith('/storage/v1/object/ledger-statements/') and request.method == 'POST':
+            key = path.removeprefix('/storage/v1/object/ledger-statements/')
+            assert re.fullmatch(USER['id'] + r'/[a-f0-9-]{36}\.pdf', key)
+            statement_paths.append(key)
+            staged_statements.add(key)
+            route.fulfill(headers=headers, json={'Key': f'ledger-statements/{key}', 'Id': key})
+        elif path == '/functions/v1/extract-statement':
+            key = request.post_data_json['path']
+            assert key == statement_paths[-1] and key in staged_statements
+            if len(statement_paths) == 1:
+                route.fulfill(status=503, headers=headers, json={'message': 'Synthetic function failure'})
+            else:
+                staged_statements.remove(key)
+                route.fulfill(headers=headers, json={'skipped': 1, 'rows': [
+                    {'date': '2024-02-28', 'amount': '14.25', 'description': 'RAIL TICKET'},
+                    {'date': '2024-02-28', 'amount': '7.25', 'description': 'BANK PAYMENT'},
+                ]})
+        elif path == '/storage/v1/object/ledger-statements' and request.method == 'DELETE':
+            keys = request.post_data_json['prefixes']
+            assert keys == [statement_paths[-1]]
+            staged_statements.difference_update(keys)
+            route.fulfill(headers=headers, json=[{'name': keys[0]}])
         elif path == '/storage/v1/object/list/ledger-receipts':
             assert request.post_data_json['prefix'] == USER['id']
             assert request.post_data_json['limit'] == 13
@@ -905,7 +929,7 @@ def test_manual_expense(url, browser, viewport):
     print('PASS CSV mapping, row correction and removal, duplicate check and choices, explicit import, and safe retry')
 
     file_picker.set_input_files({'name': 'expenses.xls', 'mimeType': 'application/vnd.ms-excel', 'buffer': b'old'})
-    expect(csv.get_by_role('alert')).to_have_text('Choose a .csv or .xlsx file.')
+    expect(csv.get_by_role('alert')).to_have_text('Choose a .csv, .xlsx, or .pdf file.')
     xlsx_type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     file_picker.set_input_files({'name': 'invalid.xlsx', 'mimeType': xlsx_type, 'buffer': b'invalid'})
     expect(csv.get_by_role('alert')).to_contain_text('Could not open this Excel workbook.')
@@ -938,6 +962,33 @@ def test_manual_expense(url, browser, viewport):
     assert added == {'id': added['id'], 'occurred_on': '2024-02-28', 'amount': '12.25',
                      'description': 'Bike lights', 'category_id': 'custom', 'notes': None}
     print('PASS Excel worksheet selection, numeric date and amount, correction, confirmation, and unsupported file feedback')
+
+    statement_file = {'name': 'synthetic.pdf', 'mimeType': 'application/pdf', 'buffer': b'%PDF-1.7 fixture'}
+    file_picker.set_input_files(statement_file)
+    assert not statement_paths and len(import_attempts) == 3
+    pdf_extract = csv.get_by_role('button', name='Extract PDF rows')
+    assert_layout(page, pdf_extract)
+    pdf_extract.click()
+    expect(csv.get_by_role('alert')).to_contain_text('Could not extract this statement.')
+    assert len(statement_paths) == 1 and not staged_statements
+    pdf_extract.click()
+    expect(csv.get_by_text('RAIL TICKET', exact=True)).to_be_visible()
+    expect(csv.get_by_text('Ledger could not read 1 possible transaction line.', exact=False)).to_be_visible()
+    expect(csv.get_by_role('link', name='Open original PDF')).to_be_visible()
+    expect(csv.get_by_role('button', name='Import 2 expenses')).to_be_disabled()
+    csv.get_by_label('Default category').select_option('custom')
+    csv.get_by_role('button', name='Remove row 2').click()
+    csv.get_by_role('button', name='Edit row 1').click()
+    pdf_editor = csv.get_by_role('form', name='Edit row 1')
+    pdf_editor.get_by_label('Description').fill('Rail fare')
+    pdf_editor.get_by_role('button', name='Apply changes').click()
+    assert len(import_attempts) == 3 and len(statement_paths) == 2 and not staged_statements
+    csv.get_by_role('button', name='Import 1 expense').click()
+    expect(csv.get_by_role('status').filter(has_text='Imported 1 expense.')).to_be_visible()
+    added, = import_attempts[-1]
+    assert added == {'id': added['id'], 'occurred_on': '2024-02-28', 'amount': '14.25',
+                     'description': 'Rail fare', 'category_id': 'custom', 'notes': None}
+    print('PASS PDF staging cleanup, extraction retry, editable candidates, and explicit confirmation')
 
     navigation.get_by_role('link', name='More').click()
     page.get_by_role('link', name='Export data').click()
