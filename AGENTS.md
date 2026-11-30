@@ -12,7 +12,7 @@ Ledger is a phone-first personal finance app. The active React, TypeScript, and 
 Codex handles issues in owner sessions and uses GitHub Actions for deterministic verification.
 1. Read the issue and direct dependencies only. For design ambiguity, comment with a short plan and options.
 2. Keep one issue per branch/PR/worktree. A session may handle up to three independent issues. Reference the issue in the PR.
-3. For app changes run `npm ci --prefix app` and `npm run verify --prefix app` with the documented Node and Chromium prerequisites. Add focused coverage for behavior changes; update related docs.
+3. For app changes run `npm ci --prefix app` and `npm run verify --prefix app` with the documented Node and Chromium prerequisites. Add focused coverage for behavior changes and update related docs. For UI changes and reviews, check every Ledger screen at mobile and desktop widths, including any open forms affected by shared controls.
 4. Merge only after required CI passes and main protection remains enabled.
 
 ## Efficiency

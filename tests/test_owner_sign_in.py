@@ -79,6 +79,13 @@ def assert_layout(page, *targets):
         assert size and size['width'] >= 44 and size['height'] >= 44, f'{target} has a small hit area: {size}'
 
 
+def assert_date_layout(page, field, *, month=False):
+    assert_layout(page, field)
+    if page.viewport_size['width'] < 768:
+        box = field.bounding_box()
+        assert box['width'] <= (208 if month else 176), f'{field} fills too much of the mobile layout: {box}'
+
+
 def test_sign_in(url, browser, viewport):
     page = browser.new_page(viewport=viewport, color_scheme='light')
     errors = []
@@ -248,6 +255,7 @@ def test_account_management(url, browser, viewport):
     expect(page.get_by_role('heading', name='Banking')).to_be_visible()
     page.get_by_role('button', name='Add account').click()
     expect(page.get_by_label('Starting balance')).to_have_value('0.00')
+    assert_date_layout(page, page.get_by_label('Balance observed on'))
     page.get_by_label('Account name').fill('Everyday checking')
     page.locator('form.account-form select[name="group-id"]').select_option(group['id'])
     page.get_by_label('Starting balance').fill('125.25')
@@ -271,6 +279,7 @@ def test_account_management(url, browser, viewport):
     expect(page.get_by_role('list', name='Monthly balance history for Everyday checking')).to_contain_text('125.25')
     page.get_by_role('button', name='Update balance for Everyday checking').click()
     page.get_by_label('Current balance').fill('126.75')
+    assert_date_layout(page, page.get_by_label('Balance observed on'))
     page.get_by_label('Balance observed on').fill(today)
     page.get_by_role('button', name='Save balance').click()
     expect(page.get_by_role('status').filter(has_text='Balance saved')).to_be_visible()
@@ -599,6 +608,7 @@ def test_manual_expense(url, browser, viewport):
         year: 'numeric', month: '2-digit', day: '2-digit'
     }).format(new Date())""")
     expect(page.get_by_label('Date', exact=True)).to_have_value(today)
+    assert_date_layout(page, page.get_by_label('Date', exact=True))
     expect(page.get_by_role('alert')).to_have_text('Could not load categories.')
     expect(page.get_by_role('button', name='Save expense')).to_be_disabled()
     page.get_by_role('button', name='Retry').click()
@@ -701,8 +711,10 @@ def test_manual_expense(url, browser, viewport):
 
     page.get_by_text('Filters', exact=True).click()
     filters = page.get_by_role('group', name='Filter expenses in the selected month')
-    assert_layout(page, filters.get_by_label('Category'), filters.get_by_label('From date'),
-                  filters.get_by_label('Through date'), page.get_by_label('Month', exact=True))
+    assert_layout(page, filters.get_by_label('Category'))
+    assert_date_layout(page, page.get_by_label('Month', exact=True), month=True)
+    for label in ('From date', 'Through date'):
+        assert_date_layout(page, filters.get_by_label(label))
 
     category = filters.get_by_label('Category')
     category.select_option(label='Transport')
@@ -750,6 +762,7 @@ def test_manual_expense(url, browser, viewport):
     expect(editor.get_by_label('Amount (USD)')).to_be_focused()
     expect(editor.get_by_label('Category')).to_have_value(category_id)
     expect(editor.get_by_label('Date', exact=True)).to_have_value('2024-02-29')
+    assert_date_layout(page, editor.get_by_label('Date', exact=True))
     expect(editor.get_by_label('Notes (optional)')).to_have_value('Weekly shop')
     editor.get_by_label('Description').fill('Discarded edit')
     editor.get_by_role('button', name='Cancel', exact=True).click()
@@ -812,6 +825,7 @@ def test_manual_expense(url, browser, viewport):
     amount = quick_add.get_by_label('Amount (USD)')
     expect(amount).to_be_focused()
     expect(quick_add.get_by_label('Date', exact=True)).to_have_value(today)
+    assert_date_layout(page, quick_add.get_by_label('Date', exact=True))
     if viewport['width'] == 320:
         quick_save = quick_add.get_by_role('button', name='Save expense')
         expect(quick_save).to_be_enabled()
@@ -934,6 +948,7 @@ def test_manual_expense(url, browser, viewport):
     edit_row.click()
     editor = csv.get_by_role('form', name='Edit row 3')
     expect(editor.get_by_label('Date')).to_be_focused()
+    assert_date_layout(page, editor.get_by_label('Date'))
     editor.get_by_label('Date').fill('2024-02-28')
     editor.get_by_role('button', name='Cancel').click()
     expect(edit_row).to_be_focused()
@@ -1099,6 +1114,7 @@ def test_manual_expense(url, browser, viewport):
     reports.get_by_role('button', name='Retry').click()
     category_report = reports.get_by_role('region', name='Spending by category')
     expect(category_report.get_by_text('$13.25', exact=True)).to_be_visible()
+    assert_date_layout(page, category_report.get_by_label('Month'), month=True)
     category_rows = category_report.get_by_role('listitem')
     expect(category_rows.nth(0)).to_have_text('Food at home$10.00')
     expect(category_rows.nth(1)).to_have_text('Cycling$3.25')
@@ -1198,6 +1214,7 @@ def test_manual_expense(url, browser, viewport):
     details = page.get_by_role('region', name='Expense details')
     details.get_by_label('Amount (USD)').fill('18.25')
     details.get_by_label('Description').fill('Synthetic receipt expense')
+    assert_date_layout(page, details.get_by_label('Date', exact=True))
     if viewport['width'] == 1280:
         receipt_category = details.get_by_label('Category')
         receipt_date = details.get_by_label('Date', exact=True)
