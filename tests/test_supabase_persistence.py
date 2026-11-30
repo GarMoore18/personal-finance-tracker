@@ -47,7 +47,7 @@ def verify_persistence(browser, url, owner, other_user):
     description = f'Synthetic persistence check {uuid4().hex[:8]}'
     phone = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
     sign_in(phone, url, owner)
-    phone.get_by_role('link', name='Add an expense').click()
+    phone.get_by_role('link', name='Add expense', exact=True).click()
     phone.get_by_label('Amount (USD)').fill('12.34')
     phone.get_by_label('Description').fill(description)
     category = phone.get_by_label('Category')
