@@ -39,6 +39,8 @@ Expense validation moves focus to the field that needs attention. When an expens
 
 In Activity, select a month and use **Search descriptions** to find expenses by any part of their description. Matching ignores capitalization and surrounding spaces. Day totals reflect the visible expenses. **Clear search** removes the description query.
 
+In **Accounts**, use **Update balance** or **History** on the account row. Open the three-dot button on a row to edit or archive the account.
+
 Open **Filters** to narrow the selected month by category, dates, or amounts. Date and amount bounds are inclusive and can be used on their own. Filters combine with description search. Activity shows a count and total for matching expenses. **Reset filters** clears the category, date, and amount filters while keeping the search text.
 
 Under **More → Appearance**, choose System, Light, or Dark. System follows the device's color scheme. Ledger remembers your selection in the current browser and applies it to the sign-in screen as well.

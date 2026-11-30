@@ -253,6 +253,13 @@ def test_account_management(url, browser, viewport):
     page.get_by_label('Starting balance').fill('125.25')
     page.get_by_role('button', name='Create account').click()
     expect(page.get_by_text('Everyday checking')).to_be_visible()
+    update = page.get_by_role('button', name='Update balance for Everyday checking')
+    history = page.get_by_role('button', name='View monthly history for Everyday checking')
+    options = page.get_by_role('button', name='More actions for Everyday checking')
+    assert_layout(page, update, history, options)
+    assert len({round(button.bounding_box()['y']) for button in (update, history, options)}) == 1
+    expect(page.get_by_role('button', name='Edit Everyday checking')).to_have_count(0)
+
     account = accounts[0]
     today = page.evaluate("""() => { const d = new Date(); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'); }""")
     next_month_observed = page.evaluate("""(today) => { const [year, month] = today.split('-').map(Number); const d = new Date(Date.UTC(year, month, 3)); return [d.getUTCFullYear(), String(d.getUTCMonth() + 1).padStart(2, '0'), String(d.getUTCDate()).padStart(2, '0')].join('-'); }""", today)
@@ -299,13 +306,14 @@ def test_account_management(url, browser, viewport):
     page.get_by_role('button', name='Create account').click()
     expect(page.get_by_text(long_account_name, exact=True)).to_be_visible()
     expect(page.get_by_text('$999,999,999,999.99')).to_be_visible()
-    assert_layout(page, page.get_by_role('button', name='Edit ' + long_account_name))
+    assert_layout(page, page.get_by_role('button', name='More actions for ' + long_account_name))
     assert accounts[1]['group_id'] is None
 
     page.get_by_role('button', name='Rename').click()
     page.locator('input[id^="rename-"]').fill('Daily banking')
     page.get_by_role('button', name='Save group').click()
     expect(page.get_by_role('heading', name='Daily banking')).to_be_visible()
+    page.get_by_role('button', name='More actions for Everyday checking').click()
     page.get_by_role('button', name='Edit Everyday checking').click()
     page.get_by_label('Account name').fill('Unavailable checking')
     page.get_by_role('button', name='Save changes').click()
@@ -318,17 +326,19 @@ def test_account_management(url, browser, viewport):
     expect(page.get_by_text('Joint checking')).to_be_visible()
     assert account['group_id'] is None and account['kind'] == 'asset'
     writes_before_archive = len(writes)
+    page.get_by_role('button', name='More actions for Joint checking').click()
     page.get_by_role('button', name='Archive Joint checking', exact=True).click()
     confirmation = page.get_by_role('group', name='Confirm archive Joint checking')
     expect(confirmation).to_be_visible()
     assert len(writes) == writes_before_archive
     confirmation.get_by_role('button', name='Cancel').click()
     assert len(writes) == writes_before_archive
+    page.get_by_role('button', name='More actions for Joint checking').click()
     page.get_by_role('button', name='Archive Joint checking', exact=True).click()
     page.get_by_role('group', name='Confirm archive Joint checking').get_by_role('button', name='Confirm archive').click()
     expect(page.get_by_role('heading', name='Archived accounts')).to_be_visible()
     page.get_by_role('button', name='Restore').click()
-    expect(page.get_by_role('button', name='Edit Joint checking')).to_be_visible()
+    expect(page.get_by_role('button', name='More actions for Joint checking')).to_be_visible()
     assert all(method != 'DELETE' for _, method, _ in writes)
     assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
     assert not errors, errors
@@ -689,6 +699,9 @@ def test_manual_expense(url, browser, viewport):
 
     page.get_by_text('Filters', exact=True).click()
     filters = page.get_by_role('group', name='Filter expenses in the selected month')
+    assert_layout(page, filters.get_by_label('Category'), filters.get_by_label('From date'),
+                  filters.get_by_label('Through date'), page.get_by_label('Month', exact=True))
+
     category = filters.get_by_label('Category')
     category.select_option(label='Transport')
     expect(page.get_by_text('Parking meter')).to_be_visible()

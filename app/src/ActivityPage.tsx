@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { Icon } from './Icon';
+import { DateControl, SelectControl } from './FieldControl';
 
 import { dayLabel, groupDays, loadMonth } from './transactions';
 import type { Day, Transaction } from './transactions';
@@ -84,7 +86,7 @@ export function ActivityPage({ client, month, onMonthChange }: {
   return (
     <section className="panel activity-panel" aria-label="Expense history">
       <div className="activity-controls">
-        <label>Month <input type="month" value={month} disabled={!!editing || refreshing} onChange={(event) => {
+        <label>Month <DateControl type="month" value={month} disabled={!!editing || refreshing} onChange={(event) => {
           const value = event.currentTarget.value;
           if (/^\d{4}-(0[1-9]|1[0-2])$/.test(value) && !value.startsWith('0000')) {
             setResult(undefined);
@@ -95,34 +97,36 @@ export function ActivityPage({ client, month, onMonthChange }: {
           }
         }} /></label>
         <div className="activity-search" role="search" aria-label="Expenses in the selected month">
-          <label>Search descriptions
-            <input ref={searchInput} type="search" value={search} disabled={!!editing} onChange={(event) => {
+          <label htmlFor="activity-search">Search descriptions</label>
+          <div className="activity-search-field">
+            <Icon name="search" />
+            <input id="activity-search" ref={searchInput} type="search" placeholder="Find an expense" value={search} disabled={!!editing} onChange={(event) => {
               setSearch(event.currentTarget.value);
             }} />
-          </label>
-          {search && <button type="button" className="button-secondary" disabled={!!editing} onClick={() => {
-            setSearch('');
-            searchInput.current?.focus();
-          }}>Clear search</button>}
+            {search && <button type="button" aria-label="Clear search" disabled={!!editing} onClick={() => {
+              setSearch('');
+              searchInput.current?.focus();
+            }}><Icon name="close" /></button>}
+          </div>
         </div>
       </div>
       <details className="activity-filters">
-        <summary>Filters{filterCount > 0 && ` (${filterCount} active)`}</summary>
+        <summary><Icon name="filters" /><span>Filters{filterCount > 0 && ` (${filterCount} active)`}</span><Icon name="chevron" /></summary>
         <fieldset aria-label="Filter expenses in the selected month" disabled={!!editing}>
           <label>Category
-            <select value={filters.category} onChange={(event) => {
+            <SelectControl value={filters.category} onChange={(event) => {
               setFilters({ ...filters, category: event.currentTarget.value });
             }}>
               <option value="">All categories</option>
               {filters.category && !categories.has(filters.category) &&
                 <option value={filters.category}>Selected category</option>}
               {categoryOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-            </select>
+            </SelectControl>
           </label>
           <div className="activity-filter-range">
             {dateFields.map(([field, label]) => (
               <label key={field}>{label}
-                <input type="date" value={filters[field]} aria-invalid={dateError || undefined}
+                <DateControl type="date" value={filters[field]} aria-invalid={dateError || undefined}
                   aria-describedby={dateError ? 'activity-date-error' : undefined}
                   onChange={(event) => setFilters({ ...filters, [field]: event.currentTarget.value })} />
               </label>
