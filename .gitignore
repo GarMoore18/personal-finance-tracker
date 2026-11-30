@@ -21,3 +21,5 @@ transactions-*.csv
 node_modules/
 .netlify/
 .agent-session.md
+
+qa-captures/
