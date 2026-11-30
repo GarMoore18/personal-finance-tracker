@@ -4,6 +4,8 @@ Deploy Previews build pull requests automatically. Netlify builds from `app/` us
 
 Review the preview from the pull request's Netlify check. If the preview returns HTTP 401, use authorized site access and confirm the Ledger sign-in screen loads. Test sign-in and expense persistence there with synthetic data, including a second browser session. If a build fails, open its Deploy log and check the build context, project URL, publishable key, and Node version. A ready Deploy Preview status confirms Netlify published the assets.
 
+The proposed owner OAuth trial and its environment-specific callback setup are in [ADR 0006](decisions/0006-owner-oauth.md).
+
 ## Before a production deploy
 
 Follow the [release review](RELEASE-REVIEW.md) and [backup runbook](BACKUP-RECOVERY.md). Use the Production project's URL and publishable key in a local shell and run:
