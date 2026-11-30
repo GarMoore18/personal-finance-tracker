@@ -49,7 +49,7 @@ function Spending({ report, months, month, setMonth }: {
           {categories.length > 0 && <ReportDownload key={month} title="spending by category" filename={`ledger-spending-by-category-${month}.csv`}
             points={categories} total={total} />}
         </div>
-        <label className="report-filter group-form">Month
+        <label className="report-filter group-form date-field date-field-month">Month
           <select value={month} onChange={(event) => setMonth(event.currentTarget.value)}>
             {months.slice().reverse().map((period) => <option key={period} value={period}>{reportMonthLabel(period)}</option>)}
           </select>

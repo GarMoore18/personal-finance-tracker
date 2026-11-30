@@ -21,7 +21,7 @@ export function ImportRowEditor({ row, categories, onApply, onCancel }: {
 
   return (
     <form className="csv-row-editor" aria-label={`Edit row ${row.number}`} onSubmit={apply}>
-      <label>Date<input name="date" defaultValue={row.date} placeholder="YYYY-MM-DD" autoFocus /></label>
+      <label>Date<input className="date-field" name="date" defaultValue={row.date} placeholder="YYYY-MM-DD" autoFocus /></label>
       <label>Amount (USD)<input name="amount" defaultValue={row.amount} inputMode="decimal" /></label>
       <label>Description<input name="description" defaultValue={row.description} /></label>
       <label>Category

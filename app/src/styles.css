@@ -1002,11 +1002,15 @@ button:disabled {
   text-overflow: ellipsis;
 }
 .field-control:has(:disabled) > svg { opacity: 0.55; }
+.field-date { grid-template-columns: minmax(0, 1fr); }
+.field-date > input { display: block; inline-size: 100%; min-inline-size: 0; }
 .field-date > svg { display: none; }
-@supports selector(input::-webkit-calendar-picker-indicator) {
+@supports (-webkit-touch-callout: none) or selector(input::-webkit-calendar-picker-indicator) {
   .field-date > svg { display: block; }
   .field-date > input { appearance: none; padding-inline-end: 2.5rem; }
   .field-date > input::-webkit-date-and-time-value { margin: 0; min-height: 1.5em; text-align: start; }
+}
+@supports selector(input::-webkit-calendar-picker-indicator) {
   .field-date > input::-webkit-calendar-picker-indicator {
     position: absolute;
     inset-block: 0;
@@ -1017,4 +1021,9 @@ button:disabled {
     padding: 0;
     opacity: 0;
   }
+}
+
+@media (max-width: 47.999rem) {
+  .date-field { max-inline-size: 11rem; }
+  .date-field-month { max-inline-size: 13rem; }
 }

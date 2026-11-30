@@ -8,6 +8,7 @@ Apply this checklist to each major screen or workflow before marking it done. Re
 - [ ] Navigation makes the current destination clear. Common actions take a short, predictable path, and secondary actions stay out of the way. A cancel action preserves existing records.
 - [ ] The workflow fits at 320 CSS px, a typical iPhone viewport, and desktop. Test narrow layouts with long labels and large amounts. Sticky controls respect safe areas and do not cover content or keyboard focus.
 - [ ] Frequent touch controls target 44 × 44 CSS px. Check WCAG 2.2 AA target-size and spacing requirements for smaller controls.
+- [ ] Date and month fields use compact widths on phones. Check Activity and its filters, Add and expense editing, Quick Add, account entry and balance updates, import row editing, receipt expense entry, and Reports.
 - [ ] Every action works by keyboard. Focus is visible and follows the reading order. Modal dialogs keep focus inside while open, offer a keyboard exit, and return focus appropriately.
 - [ ] Controls have semantic roles and accessible names. Inputs have persistent labels. Errors identify the affected field, are connected programmatically to it, and retain the entered values. A screen reader announces meaningful status changes.
 - [ ] Normal text reaches 4.5:1 contrast, large text 3:1, and essential control boundaries, indicators, and focus states 3:1 against adjacent colors. Check both themes. Labels or icons communicate meaning alongside color.

@@ -12,10 +12,10 @@ export function SelectControl(props: ComponentProps<'select'>) {
 
 type DateProps = Omit<ComponentProps<'input'>, 'type'> & { type: 'date' | 'month' };
 
-export function DateControl(props: DateProps) {
+export function DateControl({ type, ...props }: DateProps) {
   return (
-    <span className="field-control field-date">
-      <input {...props} />
+    <span className={type === 'month' ? 'field-control field-date date-field date-field-month' : 'field-control field-date date-field'}>
+      <input {...props} type={type} />
       <Icon name="calendar" />
     </span>
   );
