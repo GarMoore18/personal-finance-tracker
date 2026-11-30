@@ -4,9 +4,21 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { downloadFile, exportFile, loadExport } from './dataExports';
 import type { Dataset, ExportFormat } from './dataExports';
 import { localToday } from './financialInputs';
+import { Icon } from './Icon';
+
+const datasets = [
+  { value: 'expenses', label: 'Expenses', detail: 'All recorded expenses' },
+  { value: 'accounts', label: 'Account balances', detail: 'Active and archived accounts' },
+] as const;
+const formats = [
+  { value: 'csv', label: 'CSV', detail: 'Plain text' },
+  { value: 'xlsx', label: 'Excel', detail: '.xlsx file' },
+] as const;
 
 export function DataExportPage({ client }: { client: SupabaseClient }) {
   const [downloading, setDownloading] = useState(false);
+  const [dataset, setDataset] = useState<Dataset>('expenses');
+  const [format, setFormat] = useState<ExportFormat>('csv');
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState('');
   const request = useRef<AbortController>(null);
@@ -16,9 +28,6 @@ export function DataExportPage({ client }: { client: SupabaseClient }) {
   async function download(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (request.current) return;
-    const form = new FormData(event.currentTarget);
-    const dataset: Dataset = form.get('dataset') === 'accounts' ? 'accounts' : 'expenses';
-    const format: ExportFormat = form.get('format') === 'xlsx' ? 'xlsx' : 'csv';
     const controller = new AbortController();
     request.current = controller;
     setDownloading(true);
@@ -44,19 +53,41 @@ export function DataExportPage({ client }: { client: SupabaseClient }) {
 
   return (
     <section className="panel export-panel" aria-label="Download Ledger data">
-      <form onSubmit={download}>
-        <fieldset className="group-form export-form" disabled={downloading}>
-          <label>Data
-            <select name="dataset"><option value="expenses">Expenses</option><option value="accounts">Account balances</option></select>
-          </label>
-          <label>File format
-            <select name="format"><option value="csv">CSV</option><option value="xlsx">Excel (.xlsx)</option></select>
-          </label>
-          <p className="form-help">Downloads contain your financial records. Store them privately.</p>
-          <button type="submit">{downloading ? 'Preparing download…' : 'Download'}</button>
+      <form className="export-form" onSubmit={download}>
+        <fieldset className="export-options" disabled={downloading}>
+          <legend>Data to export</legend>
+          <div className="export-choices">
+            {datasets.map(({ value, label, detail }) => (
+              <label className="export-choice" key={value}>
+                <input type="radio" name="dataset" value={value} checked={dataset === value}
+                  aria-labelledby={`export-data-${value}`} aria-describedby={`export-data-detail-${value}`}
+                  onChange={() => { setDataset(value); setConfirmation(''); setError(''); }} />
+                <span><strong id={`export-data-${value}`}>{label}</strong><small id={`export-data-detail-${value}`}>{detail}</small></span>
+              </label>
+            ))}
+          </div>
         </fieldset>
+        <fieldset className="export-options" disabled={downloading}>
+          <legend>File format</legend>
+          <div className="export-choices export-formats">
+            {formats.map(({ value, label, detail }) => (
+              <label className="export-choice" key={value}>
+                <input type="radio" name="format" value={value} checked={format === value}
+                  aria-labelledby={`export-format-${value}`} aria-describedby={`export-format-detail-${value}`}
+                  onChange={() => { setFormat(value); setConfirmation(''); setError(''); }} />
+                <span><strong id={`export-format-${value}`}>{label}</strong><small id={`export-format-detail-${value}`}>{detail}</small></span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="export-submit">
+          <button type="submit" disabled={downloading}>
+            <Icon name="download" />{downloading ? 'Preparing download…' : format === 'csv' ? 'Download CSV' : 'Download Excel'}
+          </button>
+          <p className="form-help">Downloads contain your financial records. Store them privately.</p>
+        </div>
       </form>
-      {confirmation && <p role="status">{confirmation}</p>}
+      <div className="export-status" role="status">{confirmation}</div>
       {error && <p className="notice-error" role="alert">{error}</p>}
     </section>
   );
