@@ -27,4 +27,4 @@
 
 # One-time authenticated screenshot check on this internal review branch.
 [context.deploy-preview]
-  command = "npm run build && if [ \"$BRANCH\" = \"codex/69-hosted-preview-qa\" ]; then npm ci --ignore-scripts --prefix ../tests/preview && LEDGER_QA_URL=https://deploy-preview-147--thepersonalfinancetracker.netlify.app/ node ../tests/preview/capture.mjs --netlify-evidence; fi"
+  command = "npm run build && if [ \"$BRANCH\" = \"codex/69-hosted-preview-qa\" ]; then sh ../tests/preview/netlify-qa.sh; fi"
