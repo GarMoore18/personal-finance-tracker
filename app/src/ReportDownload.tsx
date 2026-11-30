@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { downloadFile, exportFile } from './dataExports';
 import type { ReportPoint } from './reports';
+import { Icon } from './Icon';
 
 export function ReportDownload({ title, filename, points, total, account }: {
   title: string; filename: string; points: ReportPoint[]; total?: bigint; account?: string;
@@ -27,9 +28,9 @@ export function ReportDownload({ title, filename, points, total, account }: {
     }
   }
 
-  return <div className="report-download">
-    <button type="button" className="button-secondary" disabled={downloading}
-      aria-label={`Download CSV for ${title}`} onClick={() => void download()}>Download CSV</button>
-    <span role="status">{status}</span>
-  </div>;
+  return <>
+    <button type="button" className="button-secondary report-download" disabled={downloading}
+      aria-label={`Download CSV for ${title}`} onClick={() => void download()}><Icon name="download" />CSV</button>
+    <span className="report-download-status" role="status">{downloading ? 'Preparing CSV…' : status}</span>
+  </>;
 }

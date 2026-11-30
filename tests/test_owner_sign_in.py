@@ -755,6 +755,8 @@ def test_manual_expense(url, browser, viewport):
         heading = page.get_by_role('heading', name='Recent expenses').bounding_box()
         nav = navigation.bounding_box()
         assert heading['y'] + heading['height'] <= nav['y']
+        widths = [link.bounding_box()['width'] for link in navigation.get_by_role('link').all()]
+        assert max(widths) - min(widths) < 1
     navigation.get_by_role('link', name='More').click()
     page.get_by_role('radio', name='dark').check()
     navigation.get_by_role('link', name='Home').click()
@@ -991,13 +993,19 @@ def test_manual_expense(url, browser, viewport):
     print('PASS PDF staging cleanup, extraction retry, editable candidates, and explicit confirmation')
 
     navigation.get_by_role('link', name='More').click()
+    tools = page.get_by_role('region', name='Data and tools')
+    assert tools.get_by_role('link', name='Export data').bounding_box()['y'] < page.get_by_role('group', name='Appearance').bounding_box()['y']
     page.get_by_role('link', name='Export data').click()
     exports = page.get_by_role('region', name='Download Ledger data')
-    download_button = exports.get_by_role('button', name='Download', exact=True)
-    assert_layout(page, download_button)
+    download_csv = exports.get_by_role('button', name='Download CSV', exact=True)
+    expenses_choice = exports.get_by_role('radio', name='Expenses', exact=True)
+    csv_choice = exports.get_by_role('radio', name='CSV', exact=True)
+    expect(expenses_choice).to_be_checked()
+    expect(csv_choice).to_be_checked()
+    assert_layout(page, download_csv, expenses_choice.locator('..'), csv_choice.locator('..'))
     assert not export_offsets
     with page.expect_download() as expense_download:
-        download_button.click()
+        download_csv.click()
     expense_file = expense_download.value
     assert expense_file.suggested_filename == f'ledger-expenses-{today}.csv'
     rows = list(DictReader(StringIO(Path(expense_file.path()).read_text(encoding='utf-8-sig'))))
@@ -1005,10 +1013,13 @@ def test_manual_expense(url, browser, viewport):
     assert rows[0] == {'date': '2024-02-29', 'amount': '12.30', 'description': "'=1+1",
                        'category': 'Groceries', 'notes': 'With "quotes", and\nnew lines'}
 
-    exports.get_by_role('combobox', name='Data', exact=True).select_option('accounts')
-    exports.get_by_role('combobox', name='File format', exact=True).select_option('xlsx')
+    expenses_choice.press('ArrowDown')
+    expect(exports.get_by_role('radio', name='Account balances')).to_be_checked()
+    csv_choice.press('ArrowDown')
+    expect(exports.get_by_role('radio', name='Excel')).to_be_checked()
+    download_excel = exports.get_by_role('button', name='Download Excel', exact=True)
     with page.expect_download() as account_download:
-        download_button.click()
+        download_excel.click()
     account_file = account_download.value
     assert account_file.suggested_filename == f'ledger-accounts-{today}.xlsx'
     with ZipFile(account_file.path()) as workbook:
@@ -1045,6 +1056,9 @@ def test_manual_expense(url, browser, viewport):
     trend = reports.get_by_role('list', name='Monthly spending in USD')
     expect(trend.get_by_role('listitem')).to_have_count(12)
     expect(trend.get_by_role('listitem').last).to_contain_text('$13.25')
+    trend_download = reports.get_by_role('button', name='Download CSV for spending trend')
+    assert trend_download.bounding_box()['y'] < trend.bounding_box()['y']
+    expect(category_report.get_by_role('button', name='Download CSV for spending by category')).to_have_count(0)
     def assert_aligned_bars(chart):
         tracks = chart.locator('.report-track').evaluate_all(
             '(tracks) => tracks.map(track => [track.getBoundingClientRect().x, track.getBoundingClientRect().width])')

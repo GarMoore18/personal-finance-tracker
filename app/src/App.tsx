@@ -7,6 +7,7 @@ import { HomePage } from './HomePage';
 import { AccountsPage } from './AccountsPage';
 import { ExpenseForm } from './ExpenseForm';
 import { CategorySettings } from './CategorySettings';
+import { Icon } from './Icon';
 import { ExpenseImportPage } from './ExpenseImportPage';
 import { DataExportPage } from './DataExportPage';
 import { changeAppearance, initialTheme, themes } from './appearance';
@@ -16,11 +17,11 @@ const ReceiptReviewPage = lazy(() => import('./ReceiptReviewPage'));
 const ReportsPage = lazy(() => import('./ReportsPage'));
 
 const pages = [
-  { id: 'home', label: 'Home', icon: '⌂', heading: 'Overview' },
-  { id: 'activity', label: 'Activity', icon: '≡', heading: 'Activity' },
-  { id: 'add', label: 'Add', icon: '+', heading: 'Add expense' },
-  { id: 'accounts', label: 'Accounts', icon: '▤', heading: 'Accounts' },
-  { id: 'more', label: 'More', icon: '···', heading: 'Settings' },
+  { id: 'home', label: 'Home', heading: 'Overview' },
+  { id: 'activity', label: 'Activity', heading: 'Activity' },
+  { id: 'add', label: 'Add', heading: 'Add expense' },
+  { id: 'accounts', label: 'Accounts', heading: 'Accounts' },
+  { id: 'more', label: 'More', heading: 'Settings' },
 ] as const;
 
 const categoriesPage = { id: 'categories', heading: 'Categories' } as const;
@@ -83,7 +84,7 @@ export function App({ signOut, client, owner }: { signOut: ReactNode; client: Su
       <header className="sidebar">
         <a className="brand" href="#/home"><span className="brand-mark" aria-hidden="true" />Ledger</a>
         <nav aria-label="Main navigation">
-          {pages.map(({ id, label, icon }) => (
+          {pages.map(({ id, label }) => (
             <a
               key={id}
               href={'#/' + id}
@@ -91,7 +92,7 @@ export function App({ signOut, client, owner }: { signOut: ReactNode; client: Su
               aria-current={navigationPage === id ? (page.id === id ? 'page' : 'location') : undefined}
               className={id === 'add' ? 'nav-add' : undefined}
             >
-              <span className="nav-icon" aria-hidden="true">{icon}</span>
+              <span className="nav-icon"><Icon name={id} /></span>
               {label}
             </a>
           ))}
@@ -125,6 +126,16 @@ export function App({ signOut, client, owner }: { signOut: ReactNode; client: Su
         </Suspense>}
         {page.id === 'more' && (
           <>
+            <section className="panel settings-tools" aria-labelledby="settings-tools">
+              <h2 id="settings-tools">Data and tools</h2>
+              <ul className="settings-links">
+                <li><a href="#/reports">Reports</a></li>
+                <li><a href="#/export">Export data</a></li>
+                <li><a href="#/import">Import expenses</a></li>
+                <li><a href="#/receipts">Receipt review</a></li>
+                <li><a href="#/categories">Manage categories</a></li>
+              </ul>
+            </section>
             <fieldset className="panel appearance">
               <legend>Appearance</legend>
               {themes.map((option) => (
@@ -156,13 +167,6 @@ export function App({ signOut, client, owner }: { signOut: ReactNode; client: Su
                 </label>
               ))}
             </fieldset>
-            <div className="settings-links">
-              <a className="action" href="#/reports">Reports</a>
-              <a className="action" href="#/receipts">Receipt review</a>
-              <a className="action" href="#/categories">Manage categories</a>
-              <a className="action" href="#/import">Import expenses</a>
-              <a className="action" href="#/export">Export data</a>
-            </div>
             {signOut}
           </>
         )}

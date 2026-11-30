@@ -44,7 +44,11 @@ function Spending({ report, months, month, setMonth }: {
   return (
     <div className="report-grid">
       <section className="panel report-panel" aria-labelledby="category-report">
-        <h2 id="category-report">Spending by category</h2>
+        <div className="report-card-head">
+          <h2 id="category-report">Spending by category</h2>
+          {categories.length > 0 && <ReportDownload key={month} title="spending by category" filename={`ledger-spending-by-category-${month}.csv`}
+            points={categories} total={total} />}
+        </div>
         <label className="report-filter group-form">Month
           <select value={month} onChange={(event) => setMonth(event.currentTarget.value)}>
             {months.slice().reverse().map((period) => <option key={period} value={period}>{reportMonthLabel(period)}</option>)}
@@ -53,17 +57,15 @@ function Spending({ report, months, month, setMonth }: {
         {categories.length ? <>
           <p className="report-summary"><strong>{formatUsd(total)}</strong><span>Total spending</span></p>
           <ReportChart points={categories} label="Category totals in USD" />
-          <ReportDownload title="spending by category" filename={`ledger-spending-by-category-${month}.csv`}
-            points={categories} total={total} />
         </> : <p className="form-help">No expenses for this month.</p>}
       </section>
       <section className="panel report-panel" aria-labelledby="spending-report">
-        <h2 id="spending-report">Spending trend</h2>
+        <div className="report-card-head">
+          <h2 id="spending-report">Spending trend</h2>
+          {report.size > 0 && <ReportDownload title="spending trend" filename={`ledger-spending-trend-${period}.csv`} points={trend} />}
+        </div>
         <p className="form-help">Monthly expenses in USD</p>
-        {report.size ? <>
-          <ReportChart points={trend} label="Monthly spending in USD" />
-          <ReportDownload title="spending trend" filename={`ledger-spending-trend-${period}.csv`} points={trend} />
-        </> : <p className="form-help">No expenses in this period.</p>}
+        {report.size ? <ReportChart points={trend} label="Monthly spending in USD" /> : <p className="form-help">No expenses in this period.</p>}
       </section>
     </div>
   );
@@ -76,31 +78,36 @@ function Balances({ report, months, selectedAccount, setAccountId }: {
   const account = report.accounts.find(({ id }) => id === selectedAccount) ?? defaultAccount;
   const accountId = account?.id ?? '';
   const history = balanceTrend(report.histories.get(accountId), months);
+  const hasHistory = history.some(({ cents }) => cents !== null);
   const worth = balanceTrend(report.totals, months);
   const period = months[0] + '-to-' + months[months.length - 1];
   return (
     <div className="report-grid">
       <section className="panel report-panel" aria-labelledby="balance-report">
-        <h2 id="balance-report">Account balance history</h2>
+        <div className="report-card-head">
+          <h2 id="balance-report">Account balance history</h2>
+          {hasHistory && <ReportDownload key={accountId} title="account balance history" filename={`ledger-account-balances-${period}.csv`}
+            points={history} account={account?.name} />}
+        </div>
         {report.accounts.length > 0 && <label className="report-filter group-form">Account
           <select value={accountId} onChange={(event) => setAccountId(event.currentTarget.value)}>
             {report.accounts.map(({ id, name, archived_at }) =>
               <option key={id} value={id}>{name}{archived_at ? ' (archived)' : ''}</option>)}
           </select>
         </label>}
-        {history.some(({ cents }) => cents !== null) ? <>
+        {hasHistory ? <>
           <p className="form-help">Latest recorded balance each month. A dash means no observation.</p>
           <ReportChart points={history} label="Monthly account balances in USD" />
-          <ReportDownload title="account balance history" filename={`ledger-account-balances-${period}.csv`}
-            points={history} account={account?.name} />
         </> : <p className="form-help">{accountId ? 'No balances recorded in this period.' : 'No accounts yet.'}</p>}
       </section>
       <section className="panel report-panel" aria-labelledby="worth-report">
-        <h2 id="worth-report">Net worth history</h2>
+        <div className="report-card-head">
+          <h2 id="worth-report">Net worth history</h2>
+          {report.totals.size > 0 && <ReportDownload title="net worth history" filename={`ledger-net-worth-${period}.csv`} points={worth} />}
+        </div>
         {report.totals.size ? <>
           <p className="form-help">Assets minus liabilities. Uses each account’s latest recorded balance and excludes it from its archive month onward.</p>
           <ReportChart points={worth} label="Monthly net worth in USD" />
-          <ReportDownload title="net worth history" filename={`ledger-net-worth-${period}.csv`} points={worth} />
         </> : <p className="form-help">No balance history for this period.</p>}
       </section>
     </div>
