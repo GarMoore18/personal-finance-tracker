@@ -40,11 +40,9 @@ function SignIn({ client }: { client: SupabaseClient }) {
     <AccessPanel>
       <h2>Sign in</h2>
       <form onSubmit={signIn}>
-        <label htmlFor="email">Email</label>
-        <input id="email" name="email" type="email" autoComplete="username" autoCapitalize="none" required />
-        <label htmlFor="password">Password</label>
-        <input id="password" name="password" type="password" autoComplete="current-password" required />
-        {error && <p role="alert">{error}</p>}
+        <label>Email<input name="email" type="email" autoComplete="username" autoCapitalize="none" required /></label>
+        <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
+        {error && <p className="notice-error" role="alert">{error}</p>}
         <button type="submit" disabled={pending}>{pending ? 'Signing in…' : 'Sign in'}</button>
       </form>
     </AccessPanel>

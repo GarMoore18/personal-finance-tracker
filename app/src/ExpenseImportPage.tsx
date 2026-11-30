@@ -1,3 +1,4 @@
+import { FilePicker } from './FilePicker';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { defaultMapping, fields, mappingProblem, readCsv, reviewExpenses } from './expenseImport';
@@ -222,16 +223,9 @@ export function ExpenseImportPage({ client, owner }: { client: SupabaseClient; o
 
   return (
     <section className="panel csv-import" aria-label="Expense import">
-      <label className="csv-file">Expense file
-        <input type="file" accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.pdf,application/pdf"
-          disabled={reading || editingLocked || !!retainedPath}
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = '';
-            if (file) void chooseFile(file);
-          }} />
-      </label>
-      <p className="form-help">Choose a CSV, Excel (.xlsx), or text PDF with USD amounts.</p>
+      <FilePicker label="Expense file" description="CSV, Excel, or text PDF · USD"
+        accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.pdf,application/pdf"
+        disabled={reading || editingLocked || !!retainedPath} onChoose={(file) => void chooseFile(file)} />
       {statement && <div className="csv-row-actions">
         {!reviewingStatement && <button type="button" className="button-secondary" disabled={reading || !!retainedPath}
           onClick={() => void extractPdf(statement)}>Extract PDF rows</button>}

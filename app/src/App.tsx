@@ -125,7 +125,7 @@ export function App({ signOut, client, owner }: { signOut: ReactNode; client: Su
           <ReportsPage client={client} />
         </Suspense>}
         {page.id === 'more' && (
-          <>
+          <div className="settings-layout">
             <section className="panel settings-tools" aria-labelledby="settings-tools">
               <h2 id="settings-tools">Data and tools</h2>
               <ul className="settings-links">
@@ -136,39 +136,41 @@ export function App({ signOut, client, owner }: { signOut: ReactNode; client: Su
                 <li><a href="#/categories">Manage categories</a></li>
               </ul>
             </section>
-            <fieldset className="panel appearance">
-              <legend>Appearance</legend>
-              {themes.map((option) => (
-                <label key={option}>
-                  <input
-                    type="radio"
-                    name="appearance"
-                    value={option}
-                    checked={theme === option}
-                    onChange={() => {
-                      changeAppearance(option);
-                      setTheme(option);
-                    }}
-                  />
-                  {option}
-                </label>
-              ))}
-            </fieldset>
-            <fieldset className="panel appearance">
-              <legend>Dashboard widgets</legend>
-              {dashboardWidgets.map(({ id, label }) => (
-                <label key={id}>
-                  <input type="checkbox" checked={dashboard[id]} onChange={(event) => {
-                    const next = { ...dashboard, [id]: event.currentTarget.checked };
-                    setDashboard(next);
-                    saveDashboardPreferences(next);
-                  }} />
-                  {label}
-                </label>
-              ))}
-            </fieldset>
-            {signOut}
-          </>
+            <div className="settings-preferences">
+              <fieldset className="panel appearance">
+                <legend>Appearance</legend>
+                {themes.map((option) => (
+                  <label key={option}>
+                    <input
+                      type="radio"
+                      name="appearance"
+                      value={option}
+                      checked={theme === option}
+                      onChange={() => {
+                        changeAppearance(option);
+                        setTheme(option);
+                      }}
+                    />
+                    {option}
+                  </label>
+                ))}
+              </fieldset>
+              <fieldset className="panel appearance">
+                <legend>Dashboard widgets</legend>
+                {dashboardWidgets.map(({ id, label }) => (
+                  <label key={id}>
+                    <input type="checkbox" checked={dashboard[id]} onChange={(event) => {
+                      const next = { ...dashboard, [id]: event.currentTarget.checked };
+                      setDashboard(next);
+                      saveDashboardPreferences(next);
+                    }} />
+                    {label}
+                  </label>
+                ))}
+              </fieldset>
+              {signOut}
+            </div>
+          </div>
         )}
       </main>
     </div>

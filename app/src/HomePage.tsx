@@ -96,7 +96,7 @@ export function HomePage({ client, onCurrentActivity, widgets }: {
     <div className="overview">
       <div className="overview-heading">
         <h1>Overview</h1>
-        <button type="button" className="overview-quick-add" aria-expanded={quickAddOpen} aria-controls="quick-add-expense"
+        <button type="button" className="button-secondary overview-quick-add" aria-expanded={quickAddOpen} aria-controls="quick-add-expense"
           aria-label={quickAddOpen ? 'Close quick add' : 'Quick add expense'}
           onClick={() => {
             setQuickAddOpen((open) => !open);
