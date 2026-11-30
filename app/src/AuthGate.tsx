@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { Suspense, use, useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { App } from './App';
+import { startGoogleSignIn } from './googleSignIn';
 
 function AccessPanel({ children }: { children: ReactNode }) {
   return (
@@ -12,15 +13,19 @@ function AccessPanel({ children }: { children: ReactNode }) {
   );
 }
 
-function SignIn({ client }: { client: SupabaseClient }) {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState('');
+function SignIn({ client, googleEnabled, callbackError }: {
+  client: SupabaseClient;
+  googleEnabled: boolean;
+  callbackError: string | null;
+}) {
+  const [pending, setPending] = useState<'password' | 'google' | null>(null);
+  const [error, setError] = useState(callbackError ?? '');
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
     const form = new FormData(event.currentTarget);
-    setPending(true);
+    setPending('password');
     setError('');
 
     try {
@@ -32,7 +37,20 @@ function SignIn({ client }: { client: SupabaseClient }) {
     } catch {
       setError('Could not reach Ledger. Try again.');
     } finally {
-      setPending(false);
+      setPending(null);
+    }
+  }
+
+  async function signInWithGoogle() {
+    if (pending) return;
+    setPending('google');
+    setError('');
+    try {
+      await startGoogleSignIn(client);
+    } catch {
+      setError('Could not start Google sign-in. Try again or sign in with your password.');
+    } finally {
+      setPending(null);
     }
   }
 
@@ -43,13 +61,23 @@ function SignIn({ client }: { client: SupabaseClient }) {
         <label>Email<input name="email" type="email" autoComplete="username" autoCapitalize="none" required /></label>
         <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
         {error && <p className="notice-error" role="alert">{error}</p>}
-        <button type="submit" disabled={pending}>{pending ? 'Signing in…' : 'Sign in'}</button>
+        <button type="submit" disabled={pending !== null}>{pending === 'password' ? 'Signing in…' : 'Sign in'}</button>
       </form>
+      {googleEnabled && (
+        <button className="button-secondary google-sign-in" type="button" onClick={signInWithGoogle} disabled={pending !== null}>
+          {pending === 'google' ? 'Opening Google…' : 'Continue with Google'}
+        </button>
+      )}
     </AccessPanel>
   );
 }
 
-export function AuthGate({ client }: { client: SupabaseClient | null }) {
+type GoogleOptions = {
+  googleOwnerId: string | null;
+  googleCallback?: Promise<string | null>;
+};
+
+export function AuthGate({ client, ...google }: { client: SupabaseClient | null } & GoogleOptions) {
   if (!client) {
     return (
       <AccessPanel>
@@ -59,10 +87,15 @@ export function AuthGate({ client }: { client: SupabaseClient | null }) {
     );
   }
 
-  return <OwnerSession client={client} />;
+  return (
+    <Suspense fallback={<AccessPanel><p role="status">Finishing Google sign-in…</p></AccessPanel>}>
+      <OwnerSession client={client} {...google} />
+    </Suspense>
+  );
 }
 
-function OwnerSession({ client }: { client: SupabaseClient }) {
+function OwnerSession({ client, googleOwnerId, googleCallback }: { client: SupabaseClient } & GoogleOptions) {
+  const callbackError = googleCallback ? use(googleCallback) : null;
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [verifiedAccount, setVerifiedAccount] = useState<string | null>(null);
   const [verificationError, setVerificationError] = useState<string | null>(null);
@@ -70,6 +103,7 @@ function OwnerSession({ client }: { client: SupabaseClient }) {
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState('');
   const account = session?.user?.id ?? null;
+  const denied = !!(account && googleOwnerId && account !== googleOwnerId);
 
   useEffect(() => {
     const { data } = client.auth.onAuthStateChange((_event, nextSession) => {
@@ -79,7 +113,7 @@ function OwnerSession({ client }: { client: SupabaseClient }) {
   }, [client]);
 
   useEffect(() => {
-    if (!account) {
+    if (!account || denied) {
       setVerifiedAccount(null);
       setVerificationError(null);
       return;
@@ -104,7 +138,7 @@ function OwnerSession({ client }: { client: SupabaseClient }) {
 
     void verify();
     return () => { current = false; };
-  }, [account, client, retry, verifiedAccount]);
+  }, [account, client, denied, retry, verifiedAccount]);
 
   async function signOut() {
     if (signingOut) return;
@@ -129,7 +163,12 @@ function OwnerSession({ client }: { client: SupabaseClient }) {
     </div>
   );
 
-  if (session === null || (session && !account)) return <SignIn client={client} />;
+  if (session === null || (session && !account)) {
+    return <SignIn client={client} googleEnabled={!!googleOwnerId} callbackError={callbackError} />;
+  }
+  if (denied) {
+    return <AccessPanel><p role="alert">This account does not have access to Ledger.</p>{signOutButton}</AccessPanel>;
+  }
   if (account && verifiedAccount === account) return <App key={account} owner={account} signOut={signOutButton} client={client} />;
 
   return (

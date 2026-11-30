@@ -1,6 +1,7 @@
 """Browser regression test for Ledger's sign-in gate with a synthetic Supabase API."""
 import base64
 from csv import DictReader
+from hashlib import sha256
 import json
 import os
 import re
@@ -9,6 +10,8 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO, StringIO
 from pathlib import Path
+from subprocess import run
+from tempfile import TemporaryDirectory
 from threading import Thread
 from urllib.parse import parse_qs, urlsplit
 from xml.etree import ElementTree
@@ -128,6 +131,7 @@ def test_sign_in(url, browser, viewport):
     page.route(ORIGIN + '/**', auth_response)
     page.goto(url + '#/accounts')
     expect(page.get_by_role('heading', name='Sign in')).to_be_visible()
+    expect(page.get_by_role('button', name='Continue with Google')).to_have_count(0)
     assert_layout(page, page.get_by_role('button', name='Sign in'))
     expect(page.get_by_role('navigation')).to_have_count(0)
     page.get_by_label('Email').fill(USER['email'])
@@ -1276,6 +1280,132 @@ def test_manual_expense(url, browser, viewport):
     page.close()
 
 
+def test_google_sign_in(url, browser, viewport):
+    page = browser.new_page(viewport=viewport)
+    mode = 'cancel'
+    user = USER
+    challenge = ''
+    exchanges = []
+    financial_reads = []
+    verification_available = True
+
+    def oauth_api(route):
+        nonlocal challenge, user
+        request = route.request
+        parsed = urlsplit(request.url)
+        query = parse_qs(parsed.query)
+        headers = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*',
+                   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'}
+        if request.method == 'OPTIONS':
+            route.fulfill(status=204, headers=headers)
+        elif parsed.path == '/auth/v1/authorize':
+            assert query['provider'] == ['google'] and query['redirect_to'] == [url]
+            assert query['code_challenge_method'] == ['s256']
+            challenge = query['code_challenge'][0]
+            callback = {'cancel': '#error=access_denied', 'provider-error': '?error=server_error&error_description=private-detail'}
+            route.fulfill(status=302, headers={'Location': url + callback.get(mode, '?code=' + mode)})
+        elif parsed.path == '/auth/v1/token':
+            if query['grant_type'] == ['pkce']:
+                body = request.post_data_json
+                exchanges.append(body['auth_code'])
+                verifier_digest = sha256(body['code_verifier'].encode()).digest()
+                assert base64.urlsafe_b64encode(verifier_digest).decode().rstrip('=') == challenge
+                if mode == 'expired':
+                    route.fulfill(status=400, headers=headers, json={'message': 'Synthetic expired code'})
+                    return
+                user = {**USER, 'id': '00000000-0000-4000-8000-000000000002'} if mode == 'other' else USER
+            else:
+                assert query['grant_type'] == ['password'] and request.post_data_json['password'] == PASSWORD
+                user = USER
+            token = '.'.join([encode({'alg': 'HS256', 'typ': 'JWT'}),
+                              encode({'sub': user['id'], 'exp': int(time.time()) + 3600}),
+                              encode('synthetic signature')])
+            route.fulfill(headers=headers, json={'access_token': token, 'token_type': 'bearer',
+                          'expires_in': 3600, 'refresh_token': 'synthetic-refresh-token', 'user': user})
+        elif parsed.path == '/auth/v1/user':
+            if verification_available:
+                route.fulfill(headers=headers, json=user)
+            else:
+                route.fulfill(status=503, headers=headers, json={'message': 'Synthetic verification failure'})
+        elif parsed.path == '/auth/v1/logout':
+            route.fulfill(status=204, headers=headers)
+        elif parsed.path.startswith('/rest/v1/'):
+            financial_reads.append(parsed.path)
+            route.fulfill(headers=headers, json=[])
+        else:
+            route.fulfill(status=404, headers=headers)
+
+    page.route(ORIGIN + '/**', oauth_api)
+    page.add_init_script("""if (new URL(location.href).searchParams.get('code') === 'missing-verifier') {
+        Object.keys(localStorage).filter(key => key.endsWith('-code-verifier')).forEach(key => localStorage.removeItem(key));
+    }""")
+    google = page.get_by_role('button', name='Continue with Google', exact=True)
+    alert = page.get_by_role('alert')
+    navigation = page.get_by_role('navigation')
+
+    page.goto(url + '?code=unrequested')
+    expect(alert).to_contain_text('Could not finish Google sign-in')
+    assert not exchanges
+    expect(page).to_have_url(url)
+
+    page.goto(url + '#/activity')
+    assert_layout(page, google, page.get_by_role('button', name='Sign in'))
+    for mode, message in (
+        ('cancel', 'Google sign-in was cancelled'),
+        ('provider-error', 'Could not finish Google sign-in'),
+        ('missing-verifier', 'Could not finish Google sign-in'),
+        ('expired', 'Could not finish Google sign-in'),
+        ('other', 'This account does not have access to Ledger'),
+    ):
+        google.click()
+        expect(alert).to_contain_text(message)
+        expect(page).to_have_url(url + '#/activity')
+        expect(navigation).to_have_count(0)
+        assert not financial_reads
+    assert exchanges == ['expired', 'other']
+    page.get_by_role('button', name='Sign out').click()
+    expect(google).to_be_visible()
+
+    mode = 'owner'
+    verification_available = False
+    google.click()
+    expect(alert).to_contain_text('Could not verify your session')
+    expect(navigation).to_have_count(0)
+    assert not financial_reads
+    verification_available = True
+    page.get_by_role('button', name='Retry').click()
+    expect(page.get_by_role('heading', name='Activity', exact=True)).to_be_visible()
+    assert exchanges == ['expired', 'other', 'owner']
+    navigation.get_by_role('link', name='More').click()
+    page.get_by_role('button', name='Sign out').click()
+    expect(google).to_be_visible()
+
+    page.goto(url + '?code=owner')
+    expect(alert).to_contain_text('Could not finish Google sign-in')
+    assert exchanges == ['expired', 'other', 'owner']
+    page.get_by_label('Email').fill(USER['email'])
+    page.get_by_label('Password').fill(PASSWORD)
+    page.get_by_role('button', name='Sign in').click()
+    expect(page.get_by_role('heading', name='Overview')).to_be_visible()
+    page.close()
+    print('PASS Google PKCE callbacks, cancellation, denied owner, replay prevention, and password fallback')
+
+
+def verify_google_build(browser):
+    with TemporaryDirectory(prefix='ledger-google-') as output:
+        run(['npm', 'run', 'build', '--prefix', str(DIST.parent), '--', '--outDir', output], check=True, env={
+            **os.environ, 'LEDGER_SUPABASE_URL': ORIGIN, 'LEDGER_SUPABASE_PUBLISHABLE_KEY': 'sb_publishable_ci_placeholder',
+            'LEDGER_GOOGLE_OWNER_ID': USER['id'],
+        })
+        with ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=output)) as server:
+            Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                for _, viewport in VIEWPORTS:
+                    test_google_sign_in(f'http://127.0.0.1:{server.server_port}/', browser, viewport)
+            finally:
+                server.shutdown()
+
+
 if __name__ == '__main__':
     assert (DIST / 'index.html').is_file(), 'Build app/dist with the documented synthetic configuration.'
     with ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=DIST)) as server:
@@ -1289,5 +1419,6 @@ if __name__ == '__main__':
                 test_sign_in(url, browser, viewport)
                 test_account_management(url, browser, viewport)
                 test_manual_expense(url, browser, viewport)
+            verify_google_build(browser)
             browser.close()
         server.shutdown()
