@@ -86,6 +86,27 @@ export default function CategorySettings({ client }: { client: SupabaseClient })
     }
   }
 
+  const form = editor && (
+    <form className="category-editor" onSubmit={save} aria-label={existing ? 'Edit category' : 'New category'}>
+      <fieldset className="group-form" disabled={saving}>
+        <label>Name<input ref={nameInput} name="name" defaultValue={existing?.name} required
+          aria-describedby={error ? 'category-save-error' : undefined} /></label>
+        <label>Color<input name="color" type="color" defaultValue={existing?.color ?? '#596879'} /></label>
+        <label>Icon
+          <select name="icon" defaultValue={existingIcon}>
+            {!icons.some(([id]) => id === existingIcon) && <option value={existingIcon}>Current icon</option>}
+            {icons.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </label>
+        {error && <p id="category-save-error" role="alert">{error}</p>}
+        <div className="form-actions">
+          <button type="submit">{saving ? 'Saving…' : 'Save category'}</button>
+          <button type="button" className="button-secondary" onClick={() => openEditor(null)}>Cancel</button>
+        </div>
+      </fieldset>
+    </form>
+  );
+
   return (
     <section className="panel category-settings" aria-label="Manage categories">
       <div className="category-status" role="status">{confirmation}</div>
@@ -98,42 +119,25 @@ export default function CategorySettings({ client }: { client: SupabaseClient })
         }}>Retry</button>
       </>}
       {categories && <>
-        <button type="button" disabled={!!editor} onClick={(event) => {
+        <button type="button" disabled={!!editor} aria-expanded={editor === 'new'} onClick={(event) => {
           editorTrigger.current = event.currentTarget;
           openEditor('new');
         }}>Add category</button>
-        {editor && <form className="category-editor" onSubmit={save} aria-label={existing ? 'Edit category' : 'New category'}>
-          <fieldset className="group-form" disabled={saving}>
-            <label>Name<input ref={nameInput} name="name" defaultValue={existing?.name} required
-              aria-describedby={error ? 'category-save-error' : undefined} /></label>
-            <label>Color<input name="color" type="color" defaultValue={existing?.color ?? '#596879'} /></label>
-            <label>Icon
-              <select name="icon" defaultValue={existingIcon}>
-                {!icons.some(([id]) => id === existingIcon) && <option value={existingIcon}>Current icon</option>}
-                {icons.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-              </select>
-            </label>
-            {error && <p id="category-save-error" role="alert">{error}</p>}
-            <div className="form-actions">
-              <button type="submit">{saving ? 'Saving…' : 'Save category'}</button>
-              <button type="button" className="button-secondary" onClick={() => openEditor(null)}>Cancel</button>
-            </div>
-          </fieldset>
-        </form>}
+        {editor === 'new' && form}
         {categories.length === 0 ? <p>No categories yet.</p> : <ul>
           {categories.map((category) => (
-            <li key={category.id}>
-              <div>
-                <span className="category-icon" aria-hidden="true" style={{ borderColor: category.color }}>
-                  {icons.find(([id]) => id === category.icon)?.[2] ?? '···'}
-                </span>
-                <span>{category.name}</span>
-              </div>
+            <li className="category-row" key={category.id}>
+              <span className="category-icon" aria-hidden="true" style={{ borderColor: category.color }}>
+                {icons.find(([id]) => id === category.icon)?.[2] ?? '···'}
+              </span>
+              <span className="category-name">{category.name}</span>
               <button type="button" className="text-button" disabled={!!editor}
+                aria-expanded={existing?.id === category.id}
                 aria-label={'Edit category ' + category.name} onClick={(event) => {
                   editorTrigger.current = event.currentTarget;
                   openEditor(category);
                 }}>Edit</button>
+              {existing?.id === category.id && form}
             </li>
           ))}
         </ul>}

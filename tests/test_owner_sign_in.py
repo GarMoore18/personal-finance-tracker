@@ -882,9 +882,21 @@ def test_manual_expense(url, browser, viewport):
     assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
     print('PASS dashboard widget defaults, hiding, persistence, and restoring a widget')
 
+    long_name = 'SubscriptionsAndMemberships' * 4
+    categories['long'] = {'id': 'long', 'name': long_name, 'color': '#527435', 'icon': 'repeat', 'sort_order': 20}
     navigation.get_by_role('link', name='More').click()
     page.get_by_role('link', name='Manage categories').click()
     settings = page.get_by_role('region', name='Manage categories')
+    groceries_row = settings.get_by_role('listitem').filter(
+        has=page.get_by_role('button', name='Edit category Groceries'))
+    edit_groceries = groceries_row.get_by_role('button', name='Edit category Groceries')
+    expect(groceries_row).to_be_visible()
+    assert groceries_row.get_by_text('Groceries', exact=True).evaluate("""(label) => {
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        return range.getClientRects().length === 1;
+    }""")
+    assert_layout(page, edit_groceries, settings.get_by_role('button', name='Edit category ' + long_name))
     settings.get_by_role('button', name='Add category').click()
     form = settings.get_by_role('form', name='New category')
     assert_layout(page, form.get_by_label('Color'), form.get_by_label('Icon'), form.get_by_role('button', name='Save category'))
@@ -901,8 +913,14 @@ def test_manual_expense(url, browser, viewport):
     assert categories['custom']['color'] == '#345678' and categories['custom']['icon'] == 'bus'
     expect(settings.get_by_role('button', name='Add category')).to_be_focused()
 
-    settings.get_by_role('button', name='Edit category Groceries').click()
+    edit_groceries.click()
     form = settings.get_by_role('form', name='Edit category')
+    expect(groceries_row.get_by_role('form', name='Edit category')).to_be_visible()
+    expect(edit_groceries).to_have_attribute('aria-expanded', 'true')
+    expect(form.get_by_label('Name')).to_be_focused()
+    form.get_by_role('button', name='Cancel').click()
+    expect(edit_groceries).to_be_focused()
+    edit_groceries.click()
     expect(form.get_by_label('Color')).to_have_value('#527435')
     expect(form.get_by_label('Icon')).to_have_value('basket')
     form.get_by_label('Name').fill('Food at home')
