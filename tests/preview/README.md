@@ -7,6 +7,4 @@ npm ci --ignore-scripts --prefix tests/preview
 node tests/preview/capture.mjs
 ```
 
-Set `CHROME_PATH` to use a locally installed Chromium. The runner captures Activity, open filters, and Accounts at 390 × 844. Files are stored under the ignored `qa-captures/` directory unless `LEDGER_QA_OUTPUT` is set. Keep these files private when you use an account with real records. The browser closes after capture and the runner does not save sign-in state.
-
-The `--netlify-evidence` mode is for an isolated Deploy Preview run. It obscures transaction and account details before placing screenshots under `dist/qa`. Run that mode only from an explicitly scoped preview with a disposable account.
+Set `CHROME_PATH` to use a locally installed Chromium. For a Playwright-managed Chromium, run `npm exec --prefix tests/preview -- playwright-core install chromium` and leave `CHROME_PATH` unset. The runner captures Activity, open filters, and Accounts at 390 × 844. Files are stored under the ignored `qa-captures/` directory unless `LEDGER_QA_OUTPUT` is set. Keep these files private when you use an account with real records. The browser closes after capture and the runner does not save sign-in state.

@@ -4,8 +4,5 @@
   "type": "module",
   "dependencies": {
     "playwright-core": "1.65.1"
-  },
-  "optionalDependencies": {
-    "@sparticuz/chromium": "143.0.4"
   }
 }

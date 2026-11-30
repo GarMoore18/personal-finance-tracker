@@ -24,7 +24,3 @@
   for = "/manifest.webmanifest"
   [headers.values]
     Content-Type = "application/manifest+json"
-
-# One-time authenticated screenshot check on this internal review branch.
-[context.deploy-preview]
-  command = "npm run build && if [ \"$BRANCH\" = \"codex/69-hosted-preview-qa\" ]; then sh ../tests/preview/netlify-qa.sh; fi"
