@@ -35,6 +35,8 @@ Google sends its callback to Supabase. Supabase then returns the browser to Ledg
 
 Use separate provider credentials for test and production. Allowlist specific preview URLs in test Auth and remove them when the trial ends. Use the app root for the return so the existing Netlify build can serve it directly and Ledger's hash routes stay intact.
 
+Set `LEDGER_GOOGLE_OWNER_ID` to the existing test owner’s UUID in the local or Deploy Preview build environment after configuring the test provider and return URL. The UUID is public browser configuration. Leave the variable empty in builds where Google sign-in should stay hidden. The build rejects invalid UUIDs.
+
 Use PKCE and handle the returned code explicitly before rendering signed-in content. Exchange it once in the same browser context that started the request. Remove callback parameters from the URL and restore a valid Ledger route. Return to the password form with a short retry message if the user cancels, the provider returns an error, or the verifier is unavailable. [Supabase PKCE flow](https://supabase.com/docs/guides/auth/sessions/pkce-flow)
 
 ## Release checks
