@@ -603,7 +603,7 @@ def test_manual_expense(url, browser, viewport):
     page.get_by_label('Email').fill(USER['email'])
     page.get_by_label('Password').fill(PASSWORD)
     page.get_by_role('button', name='Sign in').click()
-    page.get_by_role('link', name='Add an expense').click()
+    page.get_by_role('link', name='Add expense').click()
     today = page.evaluate("""() => new Intl.DateTimeFormat('en-CA', {
         year: 'numeric', month: '2-digit', day: '2-digit'
     }).format(new Date())""")
@@ -791,6 +791,12 @@ def test_manual_expense(url, browser, viewport):
     assert changes == ['PATCH', 'DELETE']
     print('PASS expense prefill, cancel, save, confirmed deletion, and preserved Activity context')
 
+    page.get_by_role('link', name='Add expense', exact=True).click()
+    expect(page.get_by_role('heading', name='Add expense')).to_be_visible()
+    page.get_by_role('link', name='Cancel expense entry').click()
+    expect(page.get_by_label('Month', exact=True)).to_have_value('2024-02')
+    assert changes == ['PATCH', 'DELETE']
+
     overview_ready = True
     page.get_by_role('link', name='Home', exact=True).click()
     expect(page.get_by_role('region', name='Spending this month')).to_contain_text('$10.30')
@@ -802,13 +808,18 @@ def test_manual_expense(url, browser, viewport):
     expect(page.get_by_role('region', name='Recent expenses')).to_contain_text('Coffee beans')
     navigation = page.get_by_role('navigation', name='Main navigation')
     expect(navigation.get_by_role('link', name='Home')).to_have_attribute('aria-current', 'page')
-    assert_layout(page, *navigation.get_by_role('link').all(), page.get_by_role('button', name='Quick add expense'))
+    add_expense = page.get_by_role('link', name='Add expense', exact=True)
+    expect(navigation.get_by_role('link')).to_have_count(4)
+    expect(navigation.get_by_role('link', name='Add expense')).to_have_count(0)
+    expect(add_expense).to_have_count(1)
+    assert_layout(page, *navigation.get_by_role('link').all(), add_expense)
     if viewport['width'] < 768:
         heading = page.get_by_role('heading', name='Recent expenses').bounding_box()
         nav = navigation.bounding_box()
         assert heading['y'] + heading['height'] <= nav['y']
         widths = [link.bounding_box()['width'] for link in navigation.get_by_role('link').all()]
         assert max(widths) - min(widths) < 1
+        assert add_expense.bounding_box()['x'] >= nav['x'] + nav['width']
     navigation.get_by_role('link', name='More').click()
     page.get_by_role('radio', name='dark').check()
     navigation.get_by_role('link', name='Home').click()
@@ -818,39 +829,38 @@ def test_manual_expense(url, browser, viewport):
     assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
     print('PASS Home data, navigation targets, and dark theme')
 
-    balances_before_saves = len(balance_requests)
-    spending_before_saves = len(spending_requests)
-    page.get_by_role('button', name='Quick add expense').click()
-    quick_add = page.get_by_role('region', name='Expense details')
-    amount = quick_add.get_by_label('Amount (USD)')
-    expect(amount).to_be_focused()
-    expect(quick_add.get_by_label('Date', exact=True)).to_have_value(today)
-    assert_date_layout(page, quick_add.get_by_label('Date', exact=True))
+    add_expense.click()
+    entry = page.get_by_role('region', name='Expense details')
+    amount = entry.get_by_label('Amount (USD)')
+    assert amount.evaluate("(field) => parseFloat(getComputedStyle(field).fontSize)") <= 18
+    expect(entry.get_by_label('Date', exact=True)).to_have_value(today)
+    assert_date_layout(page, entry.get_by_label('Date', exact=True))
+    save_another = entry.get_by_role('button', name='Save and add another')
+    assert_layout(page, save_another)
     if viewport['width'] == 320:
-        quick_save = quick_add.get_by_role('button', name='Save expense')
-        expect(quick_save).to_be_enabled()
-        quick_save.focus()
-        expect(quick_save).to_be_focused()
-        save_box = quick_save.bounding_box()
+        expect(save_another).to_be_enabled()
+        save_another.focus()
+        expect(save_another).to_be_focused()
+        save_box = save_another.bounding_box()
         assert save_box['y'] + save_box['height'] <= navigation.bounding_box()['y']
     for description in ('Fresh bread', 'Fresh fruit'):
         amount.fill('.75')
-        quick_add.get_by_label('Description').fill(description)
-        quick_add.get_by_label('Category').select_option(label='Groceries')
-        quick_add.get_by_role('button', name='Save expense').click()
-        expect(page.get_by_role('region', name='Recent expenses')).to_contain_text(description)
+        entry.get_by_label('Description').fill(description)
+        entry.get_by_label('Category').select_option(label='Groceries')
+        save_another.click()
         expect(amount).to_have_value('')
         expect(amount).to_be_focused()
-        expect(quick_add.get_by_label('Description')).to_have_value('')
-        expect(quick_add.get_by_label('Category')).to_have_value('')
-    expect(page.get_by_role('status').filter(has_text='2 expenses saved.')).to_be_visible()
+        expect(entry.get_by_label('Description')).to_have_value('')
+        expect(entry.get_by_label('Category')).to_have_value('')
+    expect(entry.get_by_role('status').filter(has_text='2 expenses saved.')).to_be_visible()
+    page.get_by_role('link', name='Cancel expense entry').click()
+    expect(entry).to_have_count(0)
+    recent = page.get_by_role('region', name='Recent expenses')
+    expect(recent).to_contain_text('Fresh bread')
+    expect(recent).to_contain_text('Fresh fruit')
     expect(page.get_by_role('region', name='Spending this month')).to_contain_text('$11.80')
-    assert len(balance_requests) == balances_before_saves
-    assert len(spending_requests) == spending_before_saves + 2
     assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
-    page.get_by_role('button', name='Close quick add').click()
-    expect(quick_add).to_be_hidden()
-    print('PASS dashboard quick add, repeated saves, updated totals, and narrow layout')
+    print('PASS separated navigation and expense action, repeated saves, and refreshed dashboard')
 
     navigation.get_by_role('link', name='More').click()
     widgets = page.get_by_role('group', name='Dashboard widgets')
@@ -860,7 +870,7 @@ def test_manual_expense(url, browser, viewport):
     navigation.get_by_role('link', name='Home').click()
     for label in ('Spending this month', 'Recent expenses', 'Net worth'):
         expect(page.get_by_role('region', name=label)).to_have_count(0)
-    expect(page.get_by_role('button', name='Quick add expense')).to_be_visible()
+    expect(add_expense).to_be_visible()
     page.reload()
     page.get_by_role('link', name='Settings', exact=True).click()
     for label in ('Spending this month', 'Recent expenses', 'Net worth'):
@@ -903,7 +913,7 @@ def test_manual_expense(url, browser, viewport):
     assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
     navigation.get_by_role('link', name='Home').click()
     expect(page.get_by_role('region', name='Recent expenses')).to_contain_text('Food at home')
-    navigation.get_by_role('link', name='Add an expense').click()
+    add_expense.click()
     page.get_by_label('Category').select_option(label='Cycling')
     print('PASS category creation, failed save recovery, appearance preferences, and reference-safe rename')
     bulk_month = True
@@ -915,7 +925,7 @@ def test_manual_expense(url, browser, viewport):
     expect(spending).to_contain_text('$10.05')
     expect(spending).to_contain_text('201 expenses')
     assert 200 in spending_requests[spending_before_bulk:]
-    print('PASS spending totals across request pages and expense-only refresh after Quick Add')
+    print('PASS spending totals across request pages')
 
     navigation.get_by_role('link', name='More').click()
     page.get_by_role('link', name='Import expenses').click()

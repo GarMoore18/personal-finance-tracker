@@ -7,13 +7,13 @@ import type { Transaction } from './transactions';
 
 type Category = { id: string; name: string };
 
-export function ExpenseForm({ client, onSaved, expense, onCancel, onDeleted, quickAdd = false }: {
+export function ExpenseForm({ client, onSaved, expense, onCancel, onDeleted, allowRepeat = false }: {
   client: SupabaseClient;
   onSaved: () => void;
   expense?: Transaction;
   onCancel?: () => void;
   onDeleted?: () => void;
-  quickAdd?: boolean;
+  allowRepeat?: boolean;
 }) {
   const [categories, setCategories] = useState<Category[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -26,7 +26,8 @@ export function ExpenseForm({ client, onSaved, expense, onCancel, onDeleted, qui
   const [deleting, setDeleting] = useState(false);
   const submitting = useRef(false);
   const amountInput = useRef<HTMLInputElement>(null);
-  const focusAmount = useRef(quickAdd || !!expense);
+  const focusAmount = useRef(!!expense);
+  const [savedCount, setSavedCount] = useState(0);
 
   useEffect(() => {
     if (!saving && focusAmount.current) {
@@ -51,6 +52,8 @@ export function ExpenseForm({ client, onSaved, expense, onCancel, onDeleted, qui
     event.preventDefault();
     if (submitting.current) return;
     const form = event.currentTarget;
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const saveAnother = allowRepeat && submitter instanceof HTMLButtonElement && submitter.value === 'another';
     const fields = new FormData(form);
     const enteredAmount = String(fields.get('amount')).trim();
     const amount = normalizeUsdAmount(enteredAmount.startsWith('.') ? '0' + enteredAmount : enteredAmount);
@@ -103,9 +106,11 @@ export function ExpenseForm({ client, onSaved, expense, onCancel, onDeleted, qui
       submitting.current = false;
       setSaving(false);
     }
-    if (quickAdd) {
+    if (saveAnother) {
       form.reset();
       focusAmount.current = true;
+      setSavedCount((count) => count + 1);
+      return;
     }
     onSaved();
   }
@@ -138,6 +143,11 @@ export function ExpenseForm({ client, onSaved, expense, onCancel, onDeleted, qui
 
   return (
     <section className="panel expense-panel" aria-label={expense ? 'Edit expense' : 'Expense details'}>
+      {allowRepeat && <div className="expense-save-status" role="status">
+        {savedCount > 0 && <p className="expense-confirmation">
+          {savedCount === 1 ? 'Expense saved.' : `${savedCount} expenses saved.`}
+        </p>}
+      </div>}
       {loadFailed && (
         <div>
           <p role="alert">Could not load categories.</p>
@@ -165,9 +175,11 @@ export function ExpenseForm({ client, onSaved, expense, onCancel, onDeleted, qui
             <summary>Notes (optional)</summary>
             <textarea name="notes" aria-label="Notes (optional)" rows={2} defaultValue={expense?.notes ?? ''} />
           </details>
-          <button className="expense-save" disabled={!categories?.length || saving}>
+          <button className="expense-save" type="submit" disabled={!categories?.length || saving}>
             {saving ? 'Saving…' : expense ? 'Save changes' : 'Save expense'}
           </button>
+          {allowRepeat && <button className="button-secondary expense-save-another" type="submit" value="another"
+            disabled={!categories?.length || saving}>Save and add another</button>}
           {expense && <div className="expense-edit-actions">
             <button className="button-secondary" type="button" onClick={onCancel}>Cancel</button>
             <button className="button-secondary expense-delete" type="button" onClick={() => {

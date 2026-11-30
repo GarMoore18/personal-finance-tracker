@@ -8,7 +8,7 @@ Apply this checklist to each major screen or workflow before marking it done. Re
 - [ ] Navigation makes the current destination clear. Common actions take a short, predictable path, and secondary actions stay out of the way. A cancel action preserves existing records.
 - [ ] The workflow fits at 320 CSS px, a typical iPhone viewport, and desktop. Test narrow layouts with long labels and large amounts. Sticky controls respect safe areas and do not cover content or keyboard focus.
 - [ ] Frequent touch controls target 44 × 44 CSS px. Check WCAG 2.2 AA target-size and spacing requirements for smaller controls.
-- [ ] Date and month fields use compact widths on phones. Check Activity and its filters, Add and expense editing, Quick Add, account entry and balance updates, import row editing, receipt expense entry, and Reports.
+- [ ] Date and month fields use compact widths on phones. Check Activity and its filters, expense entry and editing, account entry and balance updates, import row editing, receipt expense entry, and Reports.
 - [ ] Every action works by keyboard. Focus is visible and follows the reading order. Modal dialogs keep focus inside while open, offer a keyboard exit, and return focus appropriately.
 - [ ] Controls have semantic roles and accessible names. Inputs have persistent labels. Errors identify the affected field, are connected programmatically to it, and retain the entered values. A screen reader announces meaningful status changes.
 - [ ] Normal text reaches 4.5:1 contrast, large text 3:1, and essential control boundaries, indicators, and focus states 3:1 against adjacent colors. Check both themes. Labels or icons communicate meaning alongside color.
@@ -31,3 +31,5 @@ Run dashboard navigation, quick-add expense, search and edit/delete, category ma
 The Activity and Accounts follow-up checked 320px, 390px, and 430px touch layouts in Chromium in both themes. Date and select fields use consistently sized native inputs, and Accounts keeps Update balance, History, and More on one row at those widths. Screenshots and automated checks cover open filters, account entry, and balance updates.
 
 The forest-green redesign passed the Chromium workflow suite at all four standard viewports. Visual checks used synthetic records on Overview, Activity, Accounts, and Settings. Axe reported no WCAG A or AA violations in the sampled sign-in, Overview, Activity, Accounts, Settings, and import screens across light and dark themes.
+
+The navigation update passed the full Chromium suite at the same four widths. The tests cover the four destinations, the separate Add action, cancellation back to Activity with its month preserved, repeated entry, and keyboard access to both save buttons above the phone dock.
