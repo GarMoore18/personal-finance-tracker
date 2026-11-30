@@ -29,19 +29,22 @@ const observationLabel = new Intl.DateTimeFormat(undefined, { month: 'short', da
 function AccountSummary({ account }: { account: Account }) {
   return (
     <div className="account-info">
-      <div>
-        <strong>{account.name}</strong>
-        <small className="account-meta">
-          <span>{account.kind === 'asset' ? 'Asset' : 'Liability'}</span>
-          <time dateTime={account.balance_observed_on}>As of {observationLabel.format(new Date(account.balance_observed_on + 'T00:00:00Z'))}</time>
-        </small>
+      <div className="account-identity">
+        <span className="account-mark"><Icon name="accounts" /></span>
+        <div>
+          <strong>{account.name}</strong>
+          <small className="account-meta">
+            <span>{account.kind === 'asset' ? 'Asset' : 'Liability'}</span>
+            <time dateTime={account.balance_observed_on}>As of {observationLabel.format(new Date(account.balance_observed_on + 'T00:00:00Z'))}</time>
+          </small>
+        </div>
       </div>
       <strong className="account-balance">{formatUsd(toCents(account.current_balance))}</strong>
     </div>
   );
 }
 
-function AccountManager({ client }: { client: SupabaseClient }) {
+export function AccountsPage({ client }: { client: SupabaseClient }) {
   const [groups, setGroups] = useState<Group[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
@@ -195,9 +198,17 @@ function AccountManager({ client }: { client: SupabaseClient }) {
     await load();
   }
 
-  const activeAccounts = accounts.filter(({ archived_at }) => !archived_at);
-  const archivedAccounts = accounts.filter(({ archived_at }) => !!archived_at);
-  const ungrouped = activeAccounts.filter(({ group_id }) => !group_id || !groups.some((group) => group.id === group_id));
+  const accountsByGroup = new Map(groups.map(({ id }) => [id, [] as Account[]]));
+  const archivedAccounts: Account[] = [];
+  const ungrouped: Account[] = [];
+  for (const account of accounts) {
+    if (account.archived_at) {
+      archivedAccounts.push(account);
+    } else {
+      const groupAccounts = account.group_id ? accountsByGroup.get(account.group_id) : undefined;
+      (groupAccounts ?? ungrouped).push(account);
+    }
+  }
   function accountRows(rows: Account[]) {
     return rows.length ? <ul className="account-list">{rows.map((account) => (
       <li className="account-row" key={account.id}>
@@ -250,7 +261,12 @@ function AccountManager({ client }: { client: SupabaseClient }) {
 
   return (
     <div className="account-manager">
-      <div className="account-toolbar"><button type="button" onClick={() => { setAccountForm('create'); setFormError(''); setMessage(''); }}>Add account</button></div>
+      <header className="page-heading account-toolbar">
+        <h1>Accounts</h1>
+        <button className="button-icon-label" type="button" onClick={() => { setAccountForm('create'); setFormError(''); setMessage(''); }}>
+          <Icon name="add" /> Add account
+        </button>
+      </header>
       {message && <p className="notice-success" role="status">{message}</p>}
       {formError && <p className="notice-error" role="alert">{formError}</p>}
       {loading ? <p role="status">Loading accounts…</p> : loadError ? <div className="notice-error" role="alert"><p>{loadError}</p><button className="button-secondary" type="button" onClick={() => void load()}>Retry</button></div> : (
@@ -267,7 +283,7 @@ function AccountManager({ client }: { client: SupabaseClient }) {
           {showGroupForm && <Panel title="New group"><form className="group-form" onSubmit={submitGroup}><label>Group name<input name="group-name" autoFocus required maxLength={80} placeholder="e.g. Banking" /></label><div className="form-actions"><button type="submit" disabled={saving}>Create group</button><button className="button-secondary" type="button" onClick={() => setShowGroupForm(false)}>Cancel</button></div></form></Panel>}
           <div className="group-heading"><h2>Groups</h2><button className="button-secondary" type="button" onClick={() => { setShowGroupForm(true); setEditingGroup(null); }}>Add group</button></div>
           {groups.map((group) => {
-            const rows = activeAccounts.filter(({ group_id }) => group_id === group.id);
+            const rows = accountsByGroup.get(group.id) ?? [];
             return <section className="account-group panel" key={group.id} aria-labelledby={'group-' + group.id}>
               <div className="group-title"><h3 id={'group-' + group.id}>{group.name}</h3><button className="text-button" type="button" onClick={() => { setEditingGroup(group.id); setShowGroupForm(false); }}>Rename</button></div>
               {editingGroup === group.id && <form className="group-form" onSubmit={submitGroup}><label htmlFor={'rename-' + group.id}>Group name</label><input id={'rename-' + group.id} name="group-name" defaultValue={group.name} autoFocus required maxLength={80} /><div className="form-actions"><button type="submit" disabled={saving}>Save group</button><button className="button-secondary" type="button" onClick={() => setEditingGroup(null)}>Cancel</button></div></form>}
@@ -275,14 +291,10 @@ function AccountManager({ client }: { client: SupabaseClient }) {
             </section>;
           })}
           {ungrouped.length > 0 && <section className="account-group panel" aria-labelledby="ungrouped-heading"><h3 id="ungrouped-heading">Ungrouped</h3>{accountRows(ungrouped)}</section>}
-          {activeAccounts.length === 0 && groups.length === 0 && <div className="empty-state"><h2>No accounts yet</h2><p>Create a group or add your first account.</p></div>}
+          {ungrouped.length === 0 && groups.length === 0 && <div className="empty-state"><h2>No accounts yet</h2><p>Create a group or add your first account.</p></div>}
           {archivedAccounts.length > 0 && <section className="account-group panel" aria-labelledby="archived-heading"><h3 id="archived-heading">Archived accounts</h3><ul className="account-list">{archivedAccounts.map((account) => <li className="account-row" key={account.id}><AccountSummary account={account} />{historyButton(account)}<button className="button-secondary" type="button" disabled={saving} onClick={() => void toggleArchive(account)}>Restore</button>{historyPanel(account)}</li>)}</ul></section>}
         </>
       )}
     </div>
   );
-}
-
-export function AccountsPage({ client }: { client: SupabaseClient }) {
-  return <AccountManager client={client} />;
 }

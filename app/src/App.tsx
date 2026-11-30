@@ -6,15 +6,15 @@ import { currentMonth } from './transactions';
 import { HomePage } from './HomePage';
 import { AccountsPage } from './AccountsPage';
 import { ExpenseForm } from './ExpenseForm';
-import { CategorySettings } from './CategorySettings';
 import { Icon } from './Icon';
-import { ExpenseImportPage } from './ExpenseImportPage';
-import { DataExportPage } from './DataExportPage';
-import { changeAppearance, initialTheme, themes } from './appearance';
-import { dashboardWidgets, loadDashboardPreferences, saveDashboardPreferences } from './dashboardPreferences';
+import { loadDashboardPreferences } from './dashboardPreferences';
+import { SettingsPage } from './SettingsPage';
 
 const ReceiptReviewPage = lazy(() => import('./ReceiptReviewPage'));
 const ReportsPage = lazy(() => import('./ReportsPage'));
+const ExpenseImportPage = lazy(() => import('./ExpenseImportPage'));
+const DataExportPage = lazy(() => import('./DataExportPage'));
+const CategorySettings = lazy(() => import('./CategorySettings'));
 
 const pages = [
   { id: 'home', label: 'Home', heading: 'Overview' },
@@ -24,32 +24,30 @@ const pages = [
   { id: 'more', label: 'More', heading: 'Settings' },
 ] as const;
 
-const categoriesPage = { id: 'categories', heading: 'Categories' } as const;
-const importPage = { id: 'import', heading: 'Import expenses' } as const;
-const exportPage = { id: 'export', heading: 'Export data' } as const;
-const reportsPage = { id: 'reports', heading: 'Reports' } as const;
-const receiptsPage = { id: 'receipts', heading: 'Receipt review' } as const;
-type Page = (typeof pages)[number] | typeof categoriesPage | typeof importPage | typeof exportPage | typeof reportsPage | typeof receiptsPage;
+const routes = [
+  ...pages,
+  { id: 'categories', heading: 'Categories' },
+  { id: 'import', heading: 'Import expenses' },
+  { id: 'export', heading: 'Export data' },
+  { id: 'reports', heading: 'Reports' },
+  { id: 'receipts', heading: 'Receipt review' },
+] as const;
+type Page = (typeof routes)[number];
 
 function currentPage(): Page {
-  if (location.hash === '#/categories') return categoriesPage;
-  if (location.hash === '#/import') return importPage;
-  if (location.hash === '#/receipts') return receiptsPage;
-  if (location.hash === '#/reports') return reportsPage;
-  if (location.hash === '#/export') return exportPage;
-  return pages.find(({ id }) => location.hash === '#/' + id) ?? pages[0];
+  return routes.find(({ id }) => location.hash === '#/' + id) ?? pages[0];
 }
 
 export function App({ signOut, client, owner }: { signOut: ReactNode; client: SupabaseClient; owner: string }) {
   const [page, setPage] = useState(currentPage);
-  const [theme, setTheme] = useState(initialTheme);
   const [dashboard, setDashboard] = useState(loadDashboardPreferences);
   const [activityMonth, setActivityMonth] = useState(currentMonth);
   const [expenseSavedOn, setExpenseSavedOn] = useState<Page | null>(null);
   const expenseOrigin = useRef<Page>(pages[0]);
   const main = useRef<HTMLElement>(null);
   const previousPage = useRef(page);
-  const navigationPage = pages.some(({ id }) => id === page.id) ? page.id : 'more';
+  const toolPage = !('label' in page);
+  const navigationPage = toolPage ? 'more' : page.id;
 
   useEffect(() => {
     function navigate() {
@@ -99,7 +97,10 @@ export function App({ signOut, client, owner }: { signOut: ReactNode; client: Su
         </nav>
       </header>
       <main id="main-content" ref={main} tabIndex={-1}>
-        {page.id !== 'home' && <h1>{page.heading}</h1>}
+        {page.id !== 'home' && page.id !== 'accounts' && <header className="page-heading">
+          {toolPage && <a className="page-back" href="#/more"><Icon name="back" /> Back to settings</a>}
+          <h1>{page.heading}</h1>
+        </header>}
         <div role="status">{expenseSavedOn === page && <p className="expense-confirmation">Expense saved.</p>}</div>
         {page.id === 'home' && <HomePage client={client} widgets={dashboard}
           onCurrentActivity={() => setActivityMonth(currentMonth())} />}
@@ -115,63 +116,14 @@ export function App({ signOut, client, owner }: { signOut: ReactNode; client: Su
           }} />
         )}
         {page.id === 'accounts' && <AccountsPage client={client} />}
-        {page.id === 'categories' && <CategorySettings client={client} />}
-        {page.id === 'import' && <ExpenseImportPage client={client} owner={owner} />}
-        {page.id === 'export' && <DataExportPage client={client} />}
-        {page.id === 'receipts' && <Suspense fallback={<p role="status">Loading receipt review…</p>}>
-          <ReceiptReviewPage client={client} owner={owner} />
+        {toolPage && <Suspense fallback={<p role="status">Loading {page.heading.toLowerCase()}…</p>}>
+          {page.id === 'categories' && <CategorySettings client={client} />}
+          {page.id === 'import' && <ExpenseImportPage client={client} owner={owner} />}
+          {page.id === 'export' && <DataExportPage client={client} />}
+          {page.id === 'receipts' && <ReceiptReviewPage client={client} owner={owner} />}
+          {page.id === 'reports' && <ReportsPage client={client} />}
         </Suspense>}
-        {page.id === 'reports' && <Suspense fallback={<p role="status">Loading reports…</p>}>
-          <ReportsPage client={client} />
-        </Suspense>}
-        {page.id === 'more' && (
-          <div className="settings-layout">
-            <section className="panel settings-tools" aria-labelledby="settings-tools">
-              <h2 id="settings-tools">Data and tools</h2>
-              <ul className="settings-links">
-                <li><a href="#/reports">Reports</a></li>
-                <li><a href="#/export">Export data</a></li>
-                <li><a href="#/import">Import expenses</a></li>
-                <li><a href="#/receipts">Receipt review</a></li>
-                <li><a href="#/categories">Manage categories</a></li>
-              </ul>
-            </section>
-            <div className="settings-preferences">
-              <fieldset className="panel appearance">
-                <legend>Appearance</legend>
-                {themes.map((option) => (
-                  <label key={option}>
-                    <input
-                      type="radio"
-                      name="appearance"
-                      value={option}
-                      checked={theme === option}
-                      onChange={() => {
-                        changeAppearance(option);
-                        setTheme(option);
-                      }}
-                    />
-                    {option}
-                  </label>
-                ))}
-              </fieldset>
-              <fieldset className="panel appearance">
-                <legend>Dashboard widgets</legend>
-                {dashboardWidgets.map(({ id, label }) => (
-                  <label key={id}>
-                    <input type="checkbox" checked={dashboard[id]} onChange={(event) => {
-                      const next = { ...dashboard, [id]: event.currentTarget.checked };
-                      setDashboard(next);
-                      saveDashboardPreferences(next);
-                    }} />
-                    {label}
-                  </label>
-                ))}
-              </fieldset>
-              {signOut}
-            </div>
-          </div>
-        )}
+        {page.id === 'more' && <SettingsPage dashboard={dashboard} onDashboardChange={setDashboard} signOut={signOut} />}
       </main>
     </div>
   );

@@ -1,12 +1,14 @@
 # Ledger UX direction
 
-Keep the amount-first flow and familiar bottom navigation. Use cool neutral surfaces, plum ink, an indigo accent, self-hosted Geist, and tabular currency figures. Give section headings and primary figures more weight than card borders. Use words and icons to distinguish status alongside color. Pair each destination with a symbol and a text label. Keep Home, Activity, Add, Accounts, and More in the same order on phone and desktop. Home leads with monthly spending and net worth, followed by recent expenses. Desktop places the two amounts side by side. The spending card uses actual daily totals for its chart, and a month with no expenses displays zero.
+Keep the amount-first flow and the five familiar destinations. Use warm neutral surfaces, forest green accents, self-hosted Geist, and tabular currency figures. Pair each navigation icon with a label and give Add a solid fill. Home leads with monthly spending and net worth, followed by recent expenses. At wide widths, the two summaries sit side by side. The spending card charts actual daily totals, shows zero for a month with no expenses, and links to Reports.
 
-The [mobile visual sample](UX-MOBILE-MOCKUP.svg) applies this direction to Home and Add using synthetic data. It is a representative design mockup; issue #10 will define the implementation tokens.
+The [mobile visual sample](UX-MOBILE-MOCKUP.svg) records the original Home and Add concept with synthetic data.
 
 On phones, keep Home's summary cards compact so the start of the recent expenses list appears sooner. The spending card requests only amount and date for its calculation. Quick Add reloads spending and recent expenses after a save, while account balances are refreshed when Home opens.
 
 On phones, pin navigation above the safe area and use one content column. On desktop, move navigation to the left, limit reading width, and use two columns where the content is independent. Keep forms narrow. Follow [Apple's tab bar guidance](https://developer.apple.com/design/human-interface-guidelines/tab-bars) and [WCAG 2.2](https://www.w3.org/TR/WCAG22/).
+
+Activity displays the month total until a search or filter is applied, then shows the total for matching expenses. Accounts keeps balance and history actions visible and fits them alongside the balance on wider screens. Tools have a Back to settings link, and appearance and dashboard controls are grouped in Settings.
 
 [Mobile wireframes](UX-WIREFRAMES.md) show the primary paths. Review them against [the UX acceptance checklist](UX-REVIEW.md) when implementing each screen.
 

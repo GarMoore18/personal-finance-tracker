@@ -4,6 +4,8 @@ import { formatUsd, toCents } from './money';
 import { currentMonth, dayLabel, groupDays, loadMonthSpending, transactionQuery } from './transactions';
 import type { DailyTotal, Day, Transaction } from './transactions';
 import { ExpenseForm } from './ExpenseForm';
+import { ExpenseIdentity } from './ExpenseIdentity';
+import { Icon } from './Icon';
 import type { DashboardPreferences } from './dashboardPreferences';
 
 type Account = { id: string; name: string; current_balance: string | number };
@@ -31,6 +33,7 @@ function DailySpending({ days, month }: { days: DailyTotal[]; month: string }) {
             title={`${dayLabel.format(new Date(date + 'T00:00:00Z'))} · ${formatUsd(total)}`} />;
         })}
       </div>
+      <div className="overview-chart-axis" aria-hidden="true"><span>1</span><span>{dayCount}</span></div>
     </figure>
   );
 }
@@ -94,7 +97,7 @@ export function HomePage({ client, onCurrentActivity, widgets }: {
   );
   return (
     <div className="overview">
-      <div className="overview-heading">
+      <header className="page-heading overview-heading">
         <h1>Overview</h1>
         <button type="button" className="button-secondary overview-quick-add" aria-expanded={quickAddOpen} aria-controls="quick-add-expense"
           aria-label={quickAddOpen ? 'Close quick add' : 'Quick add expense'}
@@ -102,10 +105,10 @@ export function HomePage({ client, onCurrentActivity, widgets }: {
             setQuickAddOpen((open) => !open);
             setSavedCount(0);
           }}>
-          <span aria-hidden="true">{quickAddOpen ? '×' : '+'}</span>
+          <Icon name={quickAddOpen ? 'close' : 'add'} />
           {quickAddOpen ? 'Close' : 'Quick add'}
         </button>
-      </div>
+      </header>
       <div id="quick-add-expense" hidden={!quickAddOpen}>
         <div role="status">
           {savedCount > 0 && <p className="expense-confirmation">
@@ -132,15 +135,18 @@ export function HomePage({ client, onCurrentActivity, widgets }: {
             <span>{monthLabel.format(new Date(month + '-01T00:00:00Z'))}</span>
           </div>
           <p className="overview-amount">{expenses?.spending ? formatUsd(expenses.spending.total) : '—'}</p>
-          {expenses?.spending && <div className="overview-spending-footer">
-            <p className="overview-count">{expenses.spending.count} {expenses.spending.count === 1 ? 'expense' : 'expenses'}</p>
-            <DailySpending days={expenses.spending.days} month={month} />
-          </div>}
+          <div className="overview-spending-footer">
+            {expenses?.spending && <>
+              <p className="overview-count">{expenses.spending.count} {expenses.spending.count === 1 ? 'expense' : 'expenses'}</p>
+              <DailySpending days={expenses.spending.days} month={month} />
+            </>}
+            <a className="overview-report-link" href="#/reports">Reports <Icon name="forward" /></a>
+          </div>
         </section>}
         {widgets.worth && <section className="panel overview-accounts" aria-labelledby="worth-title">
           <div className="overview-section-head">
             <h2 id="worth-title">Net worth</h2>
-            <a className="action" href="#/accounts">View accounts</a>
+            <a className="action" href="#/accounts">View accounts <Icon name="forward" /></a>
           </div>
           <p className="overview-amount">{balances?.netWorth != null ? formatUsd(balances.netWorth) : '—'}</p>
           {balances?.accounts?.length === 0 && !balances.worthFailed && <p>Add an account to see your net worth.</p>}
@@ -155,7 +161,7 @@ export function HomePage({ client, onCurrentActivity, widgets }: {
         {widgets.recent && <section className="panel overview-activity" aria-labelledby="recent-title">
           <div className="overview-section-head">
             <h2 id="recent-title">Recent expenses</h2>
-            <a className="action" href="#/activity" onClick={onCurrentActivity}>View all</a>
+            <a className="action" href="#/activity" onClick={onCurrentActivity}>View all <Icon name="forward" /></a>
           </div>
           <div className="overview-rows">
             {expenses?.recent?.length === 0 && <p>No expenses yet.</p>}
@@ -163,16 +169,12 @@ export function HomePage({ client, onCurrentActivity, widgets }: {
               <div className="overview-day" key={day.date}>
                 <h3>{dayLabel.format(new Date(day.date + 'T00:00:00Z'))}</h3>
                 <ul className="overview-list">
-                  {day.transactions.map((expense) => {
-                    const category = expense.categories?.name ?? 'Uncategorized';
-                    return (
-                      <li key={expense.id}>
-                        <span className="overview-category" aria-hidden="true">{Array.from(category)[0]}</span>
-                        <div><span>{expense.description}</span><small>{category}</small></div>
-                        <strong>{formatUsd(toCents(expense.amount))}</strong>
-                      </li>
-                    );
-                  })}
+                  {day.transactions.map((expense) => (
+                    <li key={expense.id}>
+                      <ExpenseIdentity expense={expense} />
+                      <strong>{formatUsd(toCents(expense.amount))}</strong>
+                    </li>
+                  ))}
                 </ul>
               </div>
             ))}
