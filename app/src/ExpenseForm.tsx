@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { DateControl, SelectControl } from './FieldControl';
 import { localToday, normalizeUsdAmount } from './financialInputs';
 import type { Transaction } from './transactions';
 
@@ -153,12 +154,12 @@ export function ExpenseForm({ client, onSaved, expense, onCancel, onDeleted, qui
           <label>Description<input name="description" placeholder="What was it for?" defaultValue={expense?.description} required {...errorAttributes('description')} /></label>
           <div className="expense-context">
             <label>Category
-              <select key={categories === null ? 'loading' : 'loaded'} name="category" defaultValue={expense?.category_id ?? ''} disabled={!categories?.length} required {...errorAttributes('category')}>
+              <SelectControl key={categories === null ? 'loading' : 'loaded'} name="category" defaultValue={expense?.category_id ?? ''} disabled={!categories?.length} required {...errorAttributes('category')}>
                 <option value="" disabled>{categories || loadFailed ? 'Choose a category' : 'Loading categories…'}</option>
                 {categories?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-              </select>
+              </SelectControl>
             </label>
-            <label>Date<input name="date" type="date" defaultValue={expense?.occurred_on ?? localToday()} required {...errorAttributes('date')} /></label>
+            <label>Date<DateControl name="date" type="date" defaultValue={expense?.occurred_on ?? localToday()} required {...errorAttributes('date')} /></label>
           </div>
           <details className="expense-notes" open={!!expense?.notes}>
             <summary>Notes (optional)</summary>

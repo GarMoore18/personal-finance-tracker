@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { DateControl, SelectControl } from './FieldControl';
+import { Icon } from './Icon';
 import { localToday, normalizeUsdAmount } from './financialInputs';
 import { formatUsd, toCents } from './money';
 
@@ -54,6 +56,7 @@ function AccountManager({ client }: { client: SupabaseClient }) {
   const [showGroupForm, setShowGroupForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState<string | null>(null);
+  const [actionsFor, setActionsFor] = useState<string | null>(null);
 
   async function load() {
     setLoading(true);
@@ -159,16 +162,24 @@ function AccountManager({ client }: { client: SupabaseClient }) {
     await load();
   }
 
-  function historyPanel(account: Account) {
-    const rows = snapshots.filter(({ account_id }) => account_id === account.id);
+  function historyButton(account: Account) {
     const expanded = !!openHistory[account.id];
-    return <div className="balance-history">
-      <button className="text-button" type="button" aria-expanded={expanded} onClick={() => setOpenHistory((current) => ({ ...current, [account.id]: !current[account.id] }))}>
-        {expanded ? 'Hide monthly history' : 'View monthly history'}
+    return (
+      <button className="button-secondary account-history-button" type="button" aria-expanded={expanded}
+        aria-label={(expanded ? 'Hide monthly history for ' : 'View monthly history for ') + account.name}
+        onClick={() => setOpenHistory((current) => ({ ...current, [account.id]: !current[account.id] }))}>
+        History
       </button>
-      {expanded && (rows.length ? <ul aria-label={'Monthly balance history for ' + account.name} className="snapshot-list">
+    );
+  }
+
+  function historyPanel(account: Account) {
+    if (!openHistory[account.id]) return null;
+    const rows = snapshots.filter(({ account_id }) => account_id === account.id);
+    return <div className="balance-history">
+      {rows.length ? <ul aria-label={'Monthly balance history for ' + account.name} className="snapshot-list">
         {rows.map((snapshot) => <li className="snapshot-row" key={snapshot.month}><span>{formatMonth(snapshot.month)} <small>Observed {snapshot.observed_on}</small></span><strong>{formatUsd(toCents(snapshot.balance))}</strong></li>)}
-      </ul> : <p className="empty-hint">No monthly balance history yet. Record a balance to start tracking.</p>)}
+      </ul> : <p className="empty-hint">No monthly balance history yet. Record a balance to start tracking.</p>}
     </div>;
   }
 
@@ -192,19 +203,13 @@ function AccountManager({ client }: { client: SupabaseClient }) {
       <li className="account-row" key={account.id}>
         {accountForm && typeof accountForm !== 'string' && accountForm.id === account.id ? (
           <form className="account-form account-edit-form" onSubmit={submitAccount}>
-            <label>Account name<input name="account-name" defaultValue={account.name} required maxLength={100} /></label>
-            <label>Group<select name="group-id" defaultValue={account.group_id ?? ''}><option value="">Ungrouped</option>{groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</select></label>
+            <label>Account name<input name="account-name" autoFocus defaultValue={account.name} required maxLength={100} /></label>
+            <label>Group<SelectControl name="group-id" defaultValue={account.group_id ?? ''}><option value="">Ungrouped</option>{groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</SelectControl></label>
             <div className="form-actions"><button type="submit" disabled={saving}>Save changes</button><button className="button-secondary" type="button" onClick={() => setAccountForm(null)}>Cancel</button></div>
           </form>
         ) : (
           <>
             <AccountSummary account={account} />
-            {balanceForm?.id === account.id && <form className="balance-form" onSubmit={(event) => void submitBalance(event, account)}>
-              <label>Current balance<input name="balance" type="text" inputMode="decimal" autoComplete="off" defaultValue={account.current_balance} required /></label>
-              <label>Balance observed on<input name="observed-on" type="date" defaultValue={account.balance_observed_on} required /></label>
-              <p className="form-help">A new month adds a snapshot. Changes within the same month replace that month’s snapshot.</p>
-              <div className="form-actions"><button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save balance'}</button><button className="button-secondary" type="button" onClick={() => setBalanceForm(null)}>Cancel</button></div>
-            </form>}
             {confirmArchive === account.id ? (
               <div className="archive-confirm" role="group" aria-label={'Confirm archive ' + account.name}>
                 <span>Archive {account.name}? Its history will be kept.</span>
@@ -212,13 +217,30 @@ function AccountManager({ client }: { client: SupabaseClient }) {
                 <button className="button-secondary" type="button" onClick={() => setConfirmArchive(null)}>Cancel</button>
               </div>
             ) : (
-              <div className="account-actions">
-                <button className="account-balance-action" type="button" aria-label={'Update balance for ' + account.name} aria-expanded={balanceForm?.id === account.id}
-                  onClick={() => { setFormError(''); setMessage(''); setBalanceForm(balanceForm?.id === account.id ? null : account); }}>Update balance</button>
-                <button className="text-button" type="button" aria-label={'Edit ' + account.name} onClick={() => { setFormError(''); setAccountForm(account); }}>Edit</button>
-                <button className="text-button" type="button" disabled={saving} aria-label={'Archive ' + account.name} onClick={() => setConfirmArchive(account.id)}>Archive</button>
-              </div>
+              <>
+                <div className="account-actions">
+                  <button className="account-balance-action" type="button" aria-label={'Update balance for ' + account.name} aria-expanded={balanceForm?.id === account.id}
+                    onClick={() => { setActionsFor(null); setFormError(''); setMessage(''); setBalanceForm(balanceForm?.id === account.id ? null : account); }}>Update balance</button>
+                  {historyButton(account)}
+                  <button className="button-secondary account-more" type="button" aria-label={'More actions for ' + account.name}
+                    aria-expanded={actionsFor === account.id} onClick={() => setActionsFor(actionsFor === account.id ? null : account.id)}>
+                    <Icon name="more" />
+                  </button>
+                </div>
+                {actionsFor === account.id && <div className="account-options" role="group" aria-label={'Actions for ' + account.name}>
+                  <button className="text-button" type="button" aria-label={'Edit ' + account.name}
+                    onClick={() => { setActionsFor(null); setFormError(''); setAccountForm(account); }}>Edit</button>
+                  <button className="text-button" type="button" disabled={saving} aria-label={'Archive ' + account.name}
+                    onClick={() => { setActionsFor(null); setConfirmArchive(account.id); }}>Archive</button>
+                </div>}
+              </>
             )}
+            {balanceForm?.id === account.id && <form className="balance-form" onSubmit={(event) => void submitBalance(event, account)}>
+              <label>Current balance<input name="balance" autoFocus type="text" inputMode="decimal" autoComplete="off" defaultValue={account.current_balance} required /></label>
+              <label>Balance observed on<DateControl name="observed-on" type="date" defaultValue={account.balance_observed_on} required /></label>
+              <p className="form-help">A new month adds a snapshot. Changes within the same month replace that month’s snapshot.</p>
+              <div className="form-actions"><button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save balance'}</button><button className="button-secondary" type="button" onClick={() => setBalanceForm(null)}>Cancel</button></div>
+            </form>}
             {historyPanel(account)}
           </>
         )}
@@ -235,10 +257,10 @@ function AccountManager({ client }: { client: SupabaseClient }) {
         <>
           {accountForm === 'create' && <Panel title="New account"><form className="account-form" onSubmit={submitAccount}>
             <label>Account name<input name="account-name" autoFocus required maxLength={100} placeholder="e.g. Everyday checking" /></label>
-            <label>Group<select name="group-id" defaultValue=""><option value="">Ungrouped</option>{groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</select></label>
-            <label>Classification<select name="kind" defaultValue="asset"><option value="asset">Asset</option><option value="liability">Liability</option></select></label>
+            <label>Group<SelectControl name="group-id" defaultValue=""><option value="">Ungrouped</option>{groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</SelectControl></label>
+            <label>Classification<SelectControl name="kind" defaultValue="asset"><option value="asset">Asset</option><option value="liability">Liability</option></SelectControl></label>
             <label>Starting balance<input name="starting-balance" type="text" inputMode="decimal" autoComplete="off" defaultValue="0.00" required /></label>
-            <label>Balance observed on<input name="observed-on" type="date" defaultValue={localToday()} required /></label>
+            <label>Balance observed on<DateControl name="observed-on" type="date" defaultValue={localToday()} required /></label>
             <p className="form-help">This starting value is saved as the first balance observation.</p>
             <div className="form-actions"><button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Create account'}</button><button className="button-secondary" type="button" onClick={() => setAccountForm(null)}>Cancel</button></div>
           </form></Panel>}
@@ -254,7 +276,7 @@ function AccountManager({ client }: { client: SupabaseClient }) {
           })}
           {ungrouped.length > 0 && <section className="account-group panel" aria-labelledby="ungrouped-heading"><h3 id="ungrouped-heading">Ungrouped</h3>{accountRows(ungrouped)}</section>}
           {activeAccounts.length === 0 && groups.length === 0 && <div className="empty-state"><h2>No accounts yet</h2><p>Create a group or add your first account.</p></div>}
-          {archivedAccounts.length > 0 && <section className="account-group panel" aria-labelledby="archived-heading"><h3 id="archived-heading">Archived accounts</h3><ul className="account-list">{archivedAccounts.map((account) => <li className="account-row" key={account.id}><AccountSummary account={account} />{historyPanel(account)}<button className="button-secondary" type="button" disabled={saving} onClick={() => void toggleArchive(account)}>Restore</button></li>)}</ul></section>}
+          {archivedAccounts.length > 0 && <section className="account-group panel" aria-labelledby="archived-heading"><h3 id="archived-heading">Archived accounts</h3><ul className="account-list">{archivedAccounts.map((account) => <li className="account-row" key={account.id}><AccountSummary account={account} />{historyButton(account)}<button className="button-secondary" type="button" disabled={saving} onClick={() => void toggleArchive(account)}>Restore</button>{historyPanel(account)}</li>)}</ul></section>}
         </>
       )}
     </div>
