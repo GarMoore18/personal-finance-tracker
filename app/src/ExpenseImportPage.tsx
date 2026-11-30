@@ -13,7 +13,7 @@ const pageSize = 10;
 type DuplicateChoice = { key: string; action: 'keep' | 'skip' };
 type DuplicateLookup = { key: string; matches: Set<string> | null };
 
-export function ExpenseImportPage({ client, owner }: { client: SupabaseClient; owner: string }) {
+export default function ExpenseImportPage({ client, owner }: { client: SupabaseClient; owner: string }) {
   const [source, setSource] = useState<ImportSource>();
   const [upload, setUpload] = useState<{ name: string; worksheets?: Worksheet[]; pdfSkipped?: number }>();
   const [statement, setStatement] = useState<File>();

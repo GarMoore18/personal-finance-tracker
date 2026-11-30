@@ -15,7 +15,7 @@ const formats = [
   { value: 'xlsx', label: 'Excel', detail: '.xlsx file' },
 ] as const;
 
-export function DataExportPage({ client }: { client: SupabaseClient }) {
+export default function DataExportPage({ client }: { client: SupabaseClient }) {
   const [downloading, setDownloading] = useState(false);
   const [dataset, setDataset] = useState<Dataset>('expenses');
   const [format, setFormat] = useState<ExportFormat>('csv');

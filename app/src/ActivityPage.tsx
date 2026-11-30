@@ -6,6 +6,7 @@ import { DateControl, SelectControl } from './FieldControl';
 import { dayLabel, groupDays, loadMonth } from './transactions';
 import type { Day, Transaction } from './transactions';
 import { ExpenseForm } from './ExpenseForm';
+import { ExpenseIdentity } from './ExpenseIdentity';
 import { formatUsd, toCents } from './money';
 import { normalizeUsdAmount } from './financialInputs';
 
@@ -78,7 +79,7 @@ export function ActivityPage({ client, month, onMonthChange }: {
         (amountError || ((minimum == null || cents >= minimum) && (maximum == null || cents <= maximum)));
     }))
     : days;
-  const matchingTotals = isRefined && !dateError && !amountError && visibleDays?.length
+  const totals = !dateError && !amountError && visibleDays?.length
     ? visibleDays.reduce(({ count, cents }, day) => ({
       count: count + day.transactions.length, cents: cents + day.total,
     }), { count: 0, cents: 0n })
@@ -170,11 +171,15 @@ export function ActivityPage({ client, month, onMonthChange }: {
         <p className="empty-state" role="status">No expenses match your {filterCount > 0 ? 'filters' : 'search'} for this month.</p>
       )}
       <div className="activity-matches" role="status" aria-label="Filtered expense totals">
-        {matchingTotals && <>
-          <span>{matchingTotals.count} matching {matchingTotals.count === 1 ? 'expense' : 'expenses'}</span>
-          <strong>{formatUsd(matchingTotals.cents)} total</strong>
+        {isRefined && totals && <>
+          <span>{totals.count} matching {totals.count === 1 ? 'expense' : 'expenses'}</span>
+          <strong>{formatUsd(totals.cents)} total</strong>
         </>}
       </div>
+      {!isRefined && totals && <div className="activity-month-total">
+        <div><span>Month total</span><small>{totals.count} {totals.count === 1 ? 'expense' : 'expenses'}</small></div>
+        <strong>{formatUsd(totals.cents)}</strong>
+      </div>}
       {visibleDays?.map((day, index) => (
         <details key={isRefined ? 'refined-' + day.date : day.date} className="activity-day" open={isRefined || index === 0}>
           <summary>
@@ -184,18 +189,15 @@ export function ActivityPage({ client, month, onMonthChange }: {
           <ul>
             {day.transactions.map((transaction) => (
               <li key={transaction.id}>
-                <div>
-                  <span>{transaction.description}</span>
-                  <span className="activity-category">{transaction.categories?.name ?? 'Uncategorized'}</span>
-                </div>
+                <ExpenseIdentity expense={transaction} />
                 <div className="activity-expense-actions">
                   <strong>{formatUsd(toCents(transaction.amount))}</strong>
-                  <button type="button" className="text-button" aria-label={'Edit ' + transaction.description}
+                  <button type="button" className="button-secondary activity-edit" aria-label={'Edit ' + transaction.description}
                     disabled={!!editing || refreshing} aria-expanded={editing?.id === transaction.id} onClick={(event) => {
                       editTrigger.current = event.currentTarget;
                       setMessage('');
                       setEditing(transaction);
-                    }}>Edit</button>
+                    }}><Icon name="edit" /></button>
                 </div>
                 {editing?.id === transaction.id && (
                   <ExpenseForm key={transaction.id} client={client} expense={transaction}

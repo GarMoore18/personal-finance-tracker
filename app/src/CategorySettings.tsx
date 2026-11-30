@@ -11,7 +11,7 @@ const icons = [
 const fields = 'id, name, color, icon, sort_order';
 type Category = { id: string; name: string; color: string; icon: string; sort_order: number };
 
-export function CategorySettings({ client }: { client: SupabaseClient }) {
+export default function CategorySettings({ client }: { client: SupabaseClient }) {
   const [categories, setCategories] = useState<Category[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [attempt, setAttempt] = useState(0);

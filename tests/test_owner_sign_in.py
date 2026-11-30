@@ -679,7 +679,9 @@ def test_manual_expense(url, browser, viewport):
     reads_before_filtering = len(february_reads)
     matching = page.get_by_role('status', name='Filtered expense totals')
     expect(matching).to_be_empty()
+    expect(page.locator('.activity-month-total')).to_contain_text('$20.40')
     search.fill('  SaNd  ')
+    expect(page.get_by_text('Month total', exact=True)).to_have_count(0)
     expect(dates).to_have_count(1)
     expect(page.get_by_text('Sandwich')).to_be_visible()
     expect(page.get_by_text('Market supplies')).to_have_count(0)
@@ -779,6 +781,7 @@ def test_manual_expense(url, browser, viewport):
     overview_ready = True
     page.get_by_role('link', name='Home', exact=True).click()
     expect(page.get_by_role('region', name='Spending this month')).to_contain_text('$10.30')
+    expect(page.get_by_role('link', name='Reports')).to_have_attribute('href', '#/reports')
     expect(page.get_by_role('img', name='Daily totals', exact=False)).to_have_accessible_name(
         re.compile(r'Peak: \$10\.30 on'))
     expect(page.get_by_role('region', name='Net worth')).to_contain_text('-$25.05')
@@ -1037,9 +1040,10 @@ def test_manual_expense(url, browser, viewport):
     print('PASS PDF staging cleanup, extraction retry, editable candidates, and explicit confirmation')
 
     navigation.get_by_role('link', name='More').click()
-    tools = page.get_by_role('region', name='Data and tools')
+    tools = page.get_by_role('region', name='Tools')
     export_box = tools.get_by_role('link', name='Export data').bounding_box()
     appearance_box = page.get_by_role('group', name='Appearance').bounding_box()
+    assert_layout(page, tools.get_by_role('link', name='Export data'))
     if viewport['width'] < 960:
         assert export_box['y'] < appearance_box['y']
     else:
@@ -1169,7 +1173,8 @@ def test_manual_expense(url, browser, viewport):
     print('PASS report charts and CSV totals, selected periods, missing balances, and read reuse')
 
     before_receipt = len(attempts)
-    navigation.get_by_role('link', name='More').click()
+    page.get_by_role('link', name='Back to settings').click()
+    expect(page.get_by_role('heading', name='Settings', exact=True)).to_be_visible()
     page.get_by_role('link', name='Receipt review').click()
     receipt = page.get_by_role('region', name='Receipt image')
     image_file = receipt.get_by_label('Receipt image', exact=True)
