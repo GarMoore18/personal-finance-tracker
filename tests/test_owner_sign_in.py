@@ -649,6 +649,10 @@ def test_manual_expense(url, browser, viewport):
     expect(dates).to_have_count(2)
     latest, earlier = dates.nth(0), dates.nth(1)
     expect(latest.locator('summary')).to_contain_text('$12.40')
+    heading = latest.locator('summary')
+    total = heading.get_by_text('$12.40')
+    heading_box, total_box = heading.bounding_box(), total.bounding_box()
+    assert heading_box['x'] + heading_box['width'] - total_box['x'] - total_box['width'] >= 6
     expect(latest.get_by_text('Market supplies')).to_be_visible()
     expect(latest.get_by_text('Groceries')).to_be_visible()
     expect(latest.get_by_text('$12.30', exact=True)).to_be_visible()
@@ -1176,6 +1180,16 @@ def test_manual_expense(url, browser, viewport):
     details = page.get_by_role('region', name='Expense details')
     details.get_by_label('Amount (USD)').fill('18.25')
     details.get_by_label('Description').fill('Synthetic receipt expense')
+    if viewport['width'] == 1280:
+        receipt_category = details.get_by_label('Category')
+        receipt_date = details.get_by_label('Date', exact=True)
+        for width in (960, 1024):
+            page.set_viewport_size({'width': width, 'height': viewport['height']})
+            assert_layout(page, receipt_category, receipt_date)
+            category_box, date_box = receipt_category.bounding_box(), receipt_date.bounding_box()
+            assert date_box['y'] >= category_box['y'] + category_box['height']
+            assert min(category_box['width'], date_box['width']) >= 192
+        page.set_viewport_size(viewport)
     details.get_by_label('Category').select_option('custom')
     assert len(attempts) == before_receipt
     details.get_by_role('button', name='Save expense').click()
