@@ -347,6 +347,7 @@ def test_manual_expense(url, browser, viewport):
                                 'icon': 'basket', 'sort_order': 10}}
     category_writes = []
     saved, attempts, changes = [], [], []
+    february_reads = []
     import_attempts, imported = [], {}
     spending_requests, balance_requests = [], []
     export_offsets = []
@@ -496,6 +497,7 @@ def test_manual_expense(url, browser, viewport):
                      'description': 'Parking', 'categories': {'name': 'Transport'}},
                 ]
             if dates == ['gte.2024-02-01', 'lt.2024-03-01']:
+                february_reads.append(dates)
                 rows = [
                     *[{**expense, 'id': '1', 'amount': float(expense['amount']),
                        'categories': {'name': 'Groceries'}} for expense in saved],
@@ -660,15 +662,21 @@ def test_manual_expense(url, browser, viewport):
     print('PASS monthly activity, daily totals, expense details, and expandable groups')
 
     search = page.get_by_role('searchbox', name='Search descriptions')
+    reads_before_filtering = len(february_reads)
+    matching = page.get_by_role('status', name='Filtered expense totals')
+    expect(matching).to_be_empty()
     search.fill('  SaNd  ')
     expect(dates).to_have_count(1)
     expect(page.get_by_text('Sandwich')).to_be_visible()
     expect(page.get_by_text('Market supplies')).to_have_count(0)
+    expect(matching).to_contain_text('1 matching expense')
+    expect(matching).to_contain_text('$8.00 total')
     search.fill('meter')
     expect(page.get_by_text('Parking meter')).to_be_visible()
     expect(dates.locator('summary')).to_contain_text('$0.10')
     search.fill('Groceries')
     expect(page.get_by_role('status').filter(has_text='No expenses match')).to_be_visible()
+    expect(matching).to_be_empty()
     assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
     page.get_by_role('button', name='Clear search').click()
     expect(search).to_have_value('')
@@ -688,8 +696,11 @@ def test_manual_expense(url, browser, viewport):
     filters.get_by_label('Minimum amount (USD)').fill('8.00')
     expect(page.get_by_text('Sandwich')).to_be_visible()
     expect(page.get_by_text('Parking meter')).to_have_count(0)
+    expect(matching).to_contain_text('2 matching expenses')
+    expect(matching).to_contain_text('$20.30 total')
     filters.get_by_label('Maximum amount (USD)').fill('7.99')
     expect(filters.get_by_role('alert')).to_contain_text('maximum amount')
+    expect(matching).to_be_empty()
     filters.get_by_role('button', name='Clear amounts').click()
 
     category.select_option(label='Groceries')
@@ -697,14 +708,17 @@ def test_manual_expense(url, browser, viewport):
     filters.get_by_label('Maximum amount (USD)').fill('12.30')
     expect(page.get_by_text('Filters (3 active)', exact=True)).to_be_visible()
     expect(page.get_by_text('Market supplies')).to_be_visible()
+    expect(matching).to_contain_text('$12.30 total')
     search.fill('meter')
     expect(page.get_by_role('status').filter(has_text='No expenses match your filters')).to_be_visible()
     assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
     filters.get_by_role('button', name='Reset filters').click()
     expect(search).to_have_value('meter')
     expect(page.get_by_text('Parking meter')).to_be_visible()
+    expect(matching).to_contain_text('$0.10 total')
     page.get_by_role('button', name='Clear search').click()
     page.get_by_text('Filters', exact=True).click()
+    assert len(february_reads) == reads_before_filtering
     print('PASS independent and combined Activity filters, invalid bounds, resets, and mobile overflow')
 
     earlier.locator('summary').click()

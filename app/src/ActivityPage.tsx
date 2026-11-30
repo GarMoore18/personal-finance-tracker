@@ -76,6 +76,11 @@ export function ActivityPage({ client, month, onMonthChange }: {
         (amountError || ((minimum == null || cents >= minimum) && (maximum == null || cents <= maximum)));
     }))
     : days;
+  const matchingTotals = isRefined && !dateError && !amountError && visibleDays?.length
+    ? visibleDays.reduce(({ count, cents }, day) => ({
+      count: count + day.transactions.length, cents: cents + day.total,
+    }), { count: 0, cents: 0n })
+    : null;
   return (
     <section className="panel activity-panel" aria-label="Expense history">
       <div className="activity-controls">
@@ -160,6 +165,12 @@ export function ActivityPage({ client, month, onMonthChange }: {
       {isRefined && !!days?.length && visibleDays?.length === 0 && (
         <p className="empty-state" role="status">No expenses match your {filterCount > 0 ? 'filters' : 'search'} for this month.</p>
       )}
+      <div className="activity-matches" role="status" aria-label="Filtered expense totals">
+        {matchingTotals && <>
+          <span>{matchingTotals.count} matching {matchingTotals.count === 1 ? 'expense' : 'expenses'}</span>
+          <strong>{formatUsd(matchingTotals.cents)} total</strong>
+        </>}
+      </div>
       {visibleDays?.map((day, index) => (
         <details key={isRefined ? 'refined-' + day.date : day.date} className="activity-day" open={isRefined || index === 0}>
           <summary>
