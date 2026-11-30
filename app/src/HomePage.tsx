@@ -3,7 +3,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { formatUsd, toCents } from './money';
 import { currentMonth, dayLabel, groupDays, loadMonthSpending, transactionQuery } from './transactions';
 import type { DailyTotal, Day, Transaction } from './transactions';
-import { ExpenseForm } from './ExpenseForm';
 import { ExpenseIdentity } from './ExpenseIdentity';
 import { Icon } from './Icon';
 import type { DashboardPreferences } from './dashboardPreferences';
@@ -47,9 +46,6 @@ export function HomePage({ client, onCurrentActivity, widgets }: {
   const [expenses, setExpenses] = useState<ExpenseOverview>();
   const [balances, setBalances] = useState<BalanceOverview>();
   const [retry, setRetry] = useState(0);
-  const [expenseRefresh, setExpenseRefresh] = useState(0);
-  const [quickAddOpen, setQuickAddOpen] = useState(false);
-  const [savedCount, setSavedCount] = useState(0);
 
   useEffect(() => {
     if (!widgets.spending && !widgets.recent) return;
@@ -65,7 +61,7 @@ export function HomePage({ client, onCurrentActivity, widgets }: {
       setExpenses({ spending, recent: recent?.data ? groupDays(recent.data) : null });
     })();
     return () => request.abort();
-  }, [client, month, retry, expenseRefresh, widgets.spending, widgets.recent]);
+  }, [client, month, retry, widgets.spending, widgets.recent]);
 
   useEffect(() => {
     if (!widgets.worth) return;
@@ -97,29 +93,7 @@ export function HomePage({ client, onCurrentActivity, widgets }: {
   );
   return (
     <div className="overview">
-      <header className="page-heading overview-heading">
-        <h1>Overview</h1>
-        <button type="button" className="button-secondary overview-quick-add" aria-expanded={quickAddOpen} aria-controls="quick-add-expense"
-          aria-label={quickAddOpen ? 'Close quick add' : 'Quick add expense'}
-          onClick={() => {
-            setQuickAddOpen((open) => !open);
-            setSavedCount(0);
-          }}>
-          <Icon name={quickAddOpen ? 'close' : 'add'} />
-          {quickAddOpen ? 'Close' : 'Quick add'}
-        </button>
-      </header>
-      <div id="quick-add-expense" hidden={!quickAddOpen}>
-        <div role="status">
-          {savedCount > 0 && <p className="expense-confirmation">
-            {savedCount === 1 ? 'Expense saved.' : `${savedCount} expenses saved.`}
-          </p>}
-        </div>
-        {quickAddOpen && <ExpenseForm client={client} quickAdd onSaved={() => {
-          setSavedCount((count) => count + 1);
-          setExpenseRefresh((previous) => previous + 1);
-        }} />}
-      </div>
+      <h1>Overview</h1>
       {loading && <p role="status" className="overview-notice">Loading your overview…</p>}
       {missing && <div className="overview-error" role="alert">
         <span>Some balances or expenses couldn’t be loaded.</span>

@@ -13,7 +13,7 @@ npm run dev --prefix app
 
 The app is under active development. Do not use real financial data until production access and persistence have been verified.
 
-Choose **Quick add expense** on the dashboard to record one or more expenses. The form starts with today's date and focuses the amount field. After a successful save, the dashboard refreshes and the form clears for the next expense.
+Open **Add expense** from any screen using the floating plus on a phone or the labeled sidebar action on desktop. The form starts with today's date. **Save expense** returns to the previous screen, and **Save and add another** clears the form and focuses the amount field for the next entry.
 
 Under **More → Dashboard widgets**, choose which cards appear on Home. All cards are visible by default, and changes are remembered in the current browser.
 

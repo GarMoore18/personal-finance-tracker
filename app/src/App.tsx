@@ -19,13 +19,13 @@ const CategorySettings = lazy(() => import('./CategorySettings'));
 const pages = [
   { id: 'home', label: 'Home', heading: 'Overview' },
   { id: 'activity', label: 'Activity', heading: 'Activity' },
-  { id: 'add', label: 'Add', heading: 'Add expense' },
   { id: 'accounts', label: 'Accounts', heading: 'Accounts' },
   { id: 'more', label: 'More', heading: 'Settings' },
 ] as const;
 
 const routes = [
   ...pages,
+  { id: 'add', heading: 'Add expense' },
   { id: 'categories', heading: 'Categories' },
   { id: 'import', heading: 'Import expenses' },
   { id: 'export', heading: 'Export data' },
@@ -46,7 +46,8 @@ export function App({ signOut, client, owner }: { signOut: ReactNode; client: Su
   const expenseOrigin = useRef<Page>(pages[0]);
   const main = useRef<HTMLElement>(null);
   const previousPage = useRef(page);
-  const toolPage = !('label' in page);
+  const adding = page.id === 'add';
+  const toolPage = !adding && !('label' in page);
   const navigationPage = toolPage ? 'more' : page.id;
 
   useEffect(() => {
@@ -81,20 +82,22 @@ export function App({ signOut, client, owner }: { signOut: ReactNode; client: Su
       </a>
       <header className="sidebar">
         <a className="brand" href="#/home"><span className="brand-mark" aria-hidden="true" />Ledger</a>
-        <nav aria-label="Main navigation">
-          {pages.map(({ id, label }) => (
-            <a
-              key={id}
-              href={'#/' + id}
-              aria-label={id === 'add' ? 'Add an expense' : undefined}
-              aria-current={navigationPage === id ? (page.id === id ? 'page' : 'location') : undefined}
-              className={id === 'add' ? 'nav-add' : undefined}
-            >
-              <span className="nav-icon"><Icon name={id} /></span>
-              {label}
-            </a>
-          ))}
-        </nav>
+        <div className="app-dock">
+          <nav aria-label="Main navigation">
+            {pages.map(({ id, label }) => (
+              <a key={id} href={'#/' + id}
+                aria-current={navigationPage === id ? (page.id === id ? 'page' : 'location') : undefined}>
+                <Icon name={id} />
+                {label}
+              </a>
+            ))}
+          </nav>
+          <a className="expense-action" href={adding ? '#/' + expenseOrigin.current.id : '#/add'}
+            aria-label={adding ? 'Cancel expense entry' : 'Add expense'}>
+            <Icon name={adding ? 'close' : 'add'} />
+            <span>{adding ? 'Cancel' : 'Add expense'}</span>
+          </a>
+        </div>
       </header>
       <main id="main-content" ref={main} tabIndex={-1}>
         {page.id !== 'home' && page.id !== 'accounts' && <header className="page-heading">
@@ -107,8 +110,8 @@ export function App({ signOut, client, owner }: { signOut: ReactNode; client: Su
         {page.id === 'activity' && (
           <ActivityPage client={client} month={activityMonth} onMonthChange={setActivityMonth} />
         )}
-        {page.id === 'add' && (
-          <ExpenseForm client={client} onSaved={() => {
+        {adding && (
+          <ExpenseForm client={client} allowRepeat onSaved={() => {
             if (currentPage().id === 'add') {
               setExpenseSavedOn(expenseOrigin.current);
               location.hash = '#/' + expenseOrigin.current.id;
