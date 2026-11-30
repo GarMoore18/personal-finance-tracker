@@ -1,3 +1,4 @@
+import { FilePicker } from './FilePicker';
 import { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ExpenseForm } from './ExpenseForm';
@@ -111,15 +112,8 @@ export default function ReceiptReviewPage({ client, owner }: { client: SupabaseC
   return (
     <div className="receipt-review">
       <section className="panel receipt-image" aria-label="Receipt image">
-        <label className="csv-file">Receipt image
-          <input type="file" accept="image/jpeg,image/png,image/webp" disabled={!!operation || deleting}
-            onChange={(event) => {
-              const file = event.currentTarget.files?.[0];
-              event.currentTarget.value = '';
-              if (file) choose(file);
-            }} />
-        </label>
-        <p className="form-help">Choose a JPEG, PNG, or WebP up to 8 MB.</p>
+        <FilePicker label="Receipt image" description="JPEG, PNG, or WebP · up to 8 MB"
+          accept="image/jpeg,image/png,image/webp" disabled={!!operation || deleting} onChoose={choose} />
         {preview && !badImage && <img key={preview} src={preview} alt="Receipt for manual review"
           onLoad={() => setPreviewReady(true)}
           onError={() => {
@@ -162,7 +156,7 @@ export default function ReceiptReviewPage({ client, owner }: { client: SupabaseC
         {error && <p className="notice-error" role="alert">{error}</p>}
         <span role="status">{operation || status}</span>
       </section>
-      <section className="receipt-expense" aria-labelledby="receipt-expense-heading">
+      <section className="panel receipt-expense" aria-labelledby="receipt-expense-heading">
         <h2 id="receipt-expense-heading" tabIndex={-1} ref={expenseHeading}>Enter expense details</h2>
         <p className="form-help">Enter the receipt details yourself. Saved images are managed separately from expenses.</p>
         {savedExpense ? <>

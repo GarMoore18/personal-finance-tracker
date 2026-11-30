@@ -22,6 +22,23 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
 function formatMonth(month: string) {
   return new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(month + 'T00:00:00Z'));
 }
+const observationLabel = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
+function AccountSummary({ account }: { account: Account }) {
+  return (
+    <div className="account-info">
+      <div>
+        <strong>{account.name}</strong>
+        <small className="account-meta">
+          <span>{account.kind === 'asset' ? 'Asset' : 'Liability'}</span>
+          <time dateTime={account.balance_observed_on}>As of {observationLabel.format(new Date(account.balance_observed_on + 'T00:00:00Z'))}</time>
+        </small>
+      </div>
+      <strong className="account-balance">{formatUsd(toCents(account.current_balance))}</strong>
+    </div>
+  );
+}
+
 function AccountManager({ client }: { client: SupabaseClient }) {
   const [groups, setGroups] = useState<Group[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -181,14 +198,13 @@ function AccountManager({ client }: { client: SupabaseClient }) {
           </form>
         ) : (
           <>
-            <div className="account-info"><strong>{account.name}</strong><span className="account-meta">{account.kind === 'asset' ? 'Asset' : 'Liability'} · {formatUsd(toCents(account.current_balance))} · As of {account.balance_observed_on}</span></div>
+            <AccountSummary account={account} />
             {balanceForm?.id === account.id && <form className="balance-form" onSubmit={(event) => void submitBalance(event, account)}>
               <label>Current balance<input name="balance" type="text" inputMode="decimal" autoComplete="off" defaultValue={account.current_balance} required /></label>
               <label>Balance observed on<input name="observed-on" type="date" defaultValue={account.balance_observed_on} required /></label>
               <p className="form-help">A new month adds a snapshot. Changes within the same month replace that month’s snapshot.</p>
               <div className="form-actions"><button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save balance'}</button><button className="button-secondary" type="button" onClick={() => setBalanceForm(null)}>Cancel</button></div>
             </form>}
-            {historyPanel(account)}
             {confirmArchive === account.id ? (
               <div className="archive-confirm" role="group" aria-label={'Confirm archive ' + account.name}>
                 <span>Archive {account.name}? Its history will be kept.</span>
@@ -197,11 +213,13 @@ function AccountManager({ client }: { client: SupabaseClient }) {
               </div>
             ) : (
               <div className="account-actions">
-                <button className="button-secondary" type="button" aria-label={'Record balance for ' + account.name} onClick={() => { setFormError(''); setMessage(''); setBalanceForm(balanceForm?.id === account.id ? null : account); }}>Update balance</button>
-                <button className="button-secondary" type="button" aria-label={'Edit ' + account.name} onClick={() => { setFormError(''); setAccountForm(account); }}>Edit</button>
-                <button className="button-secondary" type="button" disabled={saving} aria-label={'Archive ' + account.name} onClick={() => setConfirmArchive(account.id)}>Archive</button>
+                <button className="account-balance-action" type="button" aria-label={'Update balance for ' + account.name} aria-expanded={balanceForm?.id === account.id}
+                  onClick={() => { setFormError(''); setMessage(''); setBalanceForm(balanceForm?.id === account.id ? null : account); }}>Update balance</button>
+                <button className="text-button" type="button" aria-label={'Edit ' + account.name} onClick={() => { setFormError(''); setAccountForm(account); }}>Edit</button>
+                <button className="text-button" type="button" disabled={saving} aria-label={'Archive ' + account.name} onClick={() => setConfirmArchive(account.id)}>Archive</button>
               </div>
             )}
+            {historyPanel(account)}
           </>
         )}
       </li>
@@ -210,7 +228,7 @@ function AccountManager({ client }: { client: SupabaseClient }) {
 
   return (
     <div className="account-manager">
-      <div className="account-toolbar"><p>Keep your accounts organized and up to date.</p><button type="button" onClick={() => { setAccountForm('create'); setFormError(''); setMessage(''); }}>Add account</button></div>
+      <div className="account-toolbar"><button type="button" onClick={() => { setAccountForm('create'); setFormError(''); setMessage(''); }}>Add account</button></div>
       {message && <p className="notice-success" role="status">{message}</p>}
       {formError && <p className="notice-error" role="alert">{formError}</p>}
       {loading ? <p role="status">Loading accounts…</p> : loadError ? <div className="notice-error" role="alert"><p>{loadError}</p><button className="button-secondary" type="button" onClick={() => void load()}>Retry</button></div> : (
@@ -234,9 +252,9 @@ function AccountManager({ client }: { client: SupabaseClient }) {
               {accountRows(rows)}
             </section>;
           })}
-          <section className="account-group panel" aria-labelledby="ungrouped-heading"><h3 id="ungrouped-heading">Ungrouped</h3>{accountRows(ungrouped)}</section>
+          {ungrouped.length > 0 && <section className="account-group panel" aria-labelledby="ungrouped-heading"><h3 id="ungrouped-heading">Ungrouped</h3>{accountRows(ungrouped)}</section>}
           {activeAccounts.length === 0 && groups.length === 0 && <div className="empty-state"><h2>No accounts yet</h2><p>Create a group or add your first account.</p></div>}
-          {archivedAccounts.length > 0 && <section className="account-group panel" aria-labelledby="archived-heading"><h3 id="archived-heading">Archived accounts</h3><ul className="account-list">{archivedAccounts.map((account) => <li className="account-row" key={account.id}><div className="account-info"><strong>{account.name}</strong><span className="account-meta">{account.kind === 'asset' ? 'Asset' : 'Liability'} · {formatUsd(toCents(account.current_balance))} · As of {account.balance_observed_on}</span></div>{historyPanel(account)}<button className="button-secondary" type="button" disabled={saving} onClick={() => void toggleArchive(account)}>Restore</button></li>)}</ul></section>}
+          {archivedAccounts.length > 0 && <section className="account-group panel" aria-labelledby="archived-heading"><h3 id="archived-heading">Archived accounts</h3><ul className="account-list">{archivedAccounts.map((account) => <li className="account-row" key={account.id}><AccountSummary account={account} />{historyPanel(account)}<button className="button-secondary" type="button" disabled={saving} onClick={() => void toggleArchive(account)}>Restore</button></li>)}</ul></section>}
         </>
       )}
     </div>

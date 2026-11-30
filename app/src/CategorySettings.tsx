@@ -88,7 +88,7 @@ export function CategorySettings({ client }: { client: SupabaseClient }) {
 
   return (
     <section className="panel category-settings" aria-label="Manage categories">
-      <div role="status">{confirmation}</div>
+      <div className="category-status" role="status">{confirmation}</div>
       {!categories && !loadError && <p role="status">Loading categories…</p>}
       {loadError && <>
         <p role="alert">Could not load categories.</p>
@@ -102,7 +102,7 @@ export function CategorySettings({ client }: { client: SupabaseClient }) {
           editorTrigger.current = event.currentTarget;
           openEditor('new');
         }}>Add category</button>
-        {editor && <form onSubmit={save} aria-label={existing ? 'Edit category' : 'New category'}>
+        {editor && <form className="category-editor" onSubmit={save} aria-label={existing ? 'Edit category' : 'New category'}>
           <fieldset className="group-form" disabled={saving}>
             <label>Name<input ref={nameInput} name="name" defaultValue={existing?.name} required
               aria-describedby={error ? 'category-save-error' : undefined} /></label>

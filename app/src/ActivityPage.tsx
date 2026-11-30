@@ -29,6 +29,7 @@ export function ActivityPage({ client, month, onMonthChange }: {
   const [message, setMessage] = useState('');
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState(emptyFilters);
+  const editTrigger = useRef<HTMLButtonElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const refreshing = result !== undefined && result.month === month && result.attempt !== attempt;
 
@@ -152,9 +153,12 @@ export function ActivityPage({ client, month, onMonthChange }: {
           }}>Retry</button>
         </>
       )}
-      {days?.length === 0 && <p>No expenses for this month.</p>}
+      {days?.length === 0 && <div className="empty-state">
+        <h2>No expenses for this month.</h2>
+        <a className="action" href="#/add">Record an expense</a>
+      </div>}
       {isRefined && !!days?.length && visibleDays?.length === 0 && (
-        <p role="status">No expenses match your {filterCount > 0 ? 'filters' : 'search'} for this month.</p>
+        <p className="empty-state" role="status">No expenses match your {filterCount > 0 ? 'filters' : 'search'} for this month.</p>
       )}
       {visibleDays?.map((day, index) => (
         <details key={isRefined ? 'refined-' + day.date : day.date} className="activity-day" open={isRefined || index === 0}>
@@ -172,7 +176,8 @@ export function ActivityPage({ client, month, onMonthChange }: {
                 <div className="activity-expense-actions">
                   <strong>{formatUsd(toCents(transaction.amount))}</strong>
                   <button type="button" className="text-button" aria-label={'Edit ' + transaction.description}
-                    disabled={!!editing || refreshing} aria-expanded={editing?.id === transaction.id} onClick={() => {
+                    disabled={!!editing || refreshing} aria-expanded={editing?.id === transaction.id} onClick={(event) => {
+                      editTrigger.current = event.currentTarget;
                       setMessage('');
                       setEditing(transaction);
                     }}>Edit</button>
@@ -181,7 +186,10 @@ export function ActivityPage({ client, month, onMonthChange }: {
                   <ExpenseForm key={transaction.id} client={client} expense={transaction}
                     onSaved={() => finishEdit('Expense updated.')}
                     onDeleted={() => finishEdit('Expense deleted.')}
-                    onCancel={() => setEditing(null)} />
+                    onCancel={() => {
+                      setEditing(null);
+                      requestAnimationFrame(() => editTrigger.current?.focus());
+                    }} />
                 )}
               </li>
             ))}

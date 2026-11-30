@@ -4,6 +4,7 @@ const paths = {
   add: 'M12 5v14M5 12h14',
   accounts: 'M3.5 7h15a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7Zm0 0 12-3v3m5 4.5H15a2 2 0 0 0 0 4h5.5M16 13.5h.01',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
+  upload: 'M12 15V5m-4 4 4-4 4 4M5 15v5h14v-5',
   download: 'M12 4v10m-4-4 4 4 4-4M5 15v5h14v-5',
 };
 

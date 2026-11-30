@@ -25,7 +25,7 @@ export function ExpenseForm({ client, onSaved, expense, onCancel, onDeleted, qui
   const [deleting, setDeleting] = useState(false);
   const submitting = useRef(false);
   const amountInput = useRef<HTMLInputElement>(null);
-  const focusAmount = useRef(quickAdd);
+  const focusAmount = useRef(quickAdd || !!expense);
 
   useEffect(() => {
     if (!saving && focusAmount.current) {
@@ -151,14 +151,19 @@ export function ExpenseForm({ client, onSaved, expense, onCancel, onDeleted, qui
         <fieldset className="expense-form" disabled={saving || deleting || confirmDelete}>
           <label>Amount (USD)<input ref={amountInput} className="expense-amount" name="amount" inputMode="decimal" placeholder="0.00" defaultValue={expense?.amount} required {...errorAttributes('amount')} /></label>
           <label>Description<input name="description" placeholder="What was it for?" defaultValue={expense?.description} required {...errorAttributes('description')} /></label>
-          <label>Category
-            <select key={categories === null ? 'loading' : 'loaded'} name="category" defaultValue={expense?.category_id ?? ''} disabled={!categories?.length} required {...errorAttributes('category')}>
-              <option value="" disabled>{categories || loadFailed ? 'Choose a category' : 'Loading categories…'}</option>
-              {categories?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-            </select>
-          </label>
-          <label>Date<input name="date" type="date" defaultValue={expense?.occurred_on ?? localToday()} required {...errorAttributes('date')} /></label>
-          <label>Notes (optional)<textarea name="notes" rows={2} defaultValue={expense?.notes ?? ''} /></label>
+          <div className="expense-context">
+            <label>Category
+              <select key={categories === null ? 'loading' : 'loaded'} name="category" defaultValue={expense?.category_id ?? ''} disabled={!categories?.length} required {...errorAttributes('category')}>
+                <option value="" disabled>{categories || loadFailed ? 'Choose a category' : 'Loading categories…'}</option>
+                {categories?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+              </select>
+            </label>
+            <label>Date<input name="date" type="date" defaultValue={expense?.occurred_on ?? localToday()} required {...errorAttributes('date')} /></label>
+          </div>
+          <details className="expense-notes" open={!!expense?.notes}>
+            <summary>Notes (optional)</summary>
+            <textarea name="notes" aria-label="Notes (optional)" rows={2} defaultValue={expense?.notes ?? ''} />
+          </details>
           <button className="expense-save" disabled={!categories?.length || saving}>
             {saving ? 'Saving…' : expense ? 'Save changes' : 'Save expense'}
           </button>

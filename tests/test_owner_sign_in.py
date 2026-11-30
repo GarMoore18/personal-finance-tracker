@@ -262,7 +262,7 @@ def test_account_management(url, browser, viewport):
 
     page.get_by_role('button', name='View monthly history').first.click()
     expect(page.get_by_role('list', name='Monthly balance history for Everyday checking')).to_contain_text('125.25')
-    page.get_by_role('button', name='Record balance for Everyday checking').click()
+    page.get_by_role('button', name='Update balance for Everyday checking').click()
     page.get_by_label('Current balance').fill('126.75')
     page.get_by_label('Balance observed on').fill(today)
     page.get_by_role('button', name='Save balance').click()
@@ -270,14 +270,14 @@ def test_account_management(url, browser, viewport):
     assert len([item for item in snapshots if item['account_id'] == account['id']]) == 1
     assert snapshots[0]['balance'] == '126.75'
 
-    page.get_by_role('button', name='Record balance for Everyday checking').click()
+    page.get_by_role('button', name='Update balance for Everyday checking').click()
     page.get_by_label('Current balance').fill('130.25')
     page.get_by_label('Balance observed on').fill(next_month_observed)
     page.get_by_role('button', name='Save balance').click()
     expect(page.get_by_role('list', name='Monthly balance history for Everyday checking')).to_contain_text('130.25')
     assert sorted(item['month'] for item in snapshots if item['account_id'] == account['id']) == sorted([today[:7] + '-01', next_month_observed[:7] + '-01'])
     write_count = len([write for write in writes if write[0] == 'accounts' and write[1] == 'PATCH' and 'current_balance' in write[2]])
-    page.get_by_role('button', name='Record balance for Everyday checking').click()
+    page.get_by_role('button', name='Update balance for Everyday checking').click()
     page.get_by_label('Current balance').fill('131.00')
     page.get_by_label('Balance observed on').fill(today)
     page.get_by_role('button', name='Save balance').click()
@@ -594,7 +594,10 @@ def test_manual_expense(url, browser, viewport):
     page.get_by_label('Description').fill('  Market supplies  ')
     page.get_by_label('Category').select_option(label='Groceries')
     page.get_by_label('Date', exact=True).fill('2024-02-29')
-    page.get_by_label('Notes (optional)').fill('  Weekly shop  ')
+    notes = page.get_by_label('Notes (optional)')
+    expect(notes).to_be_hidden()
+    page.locator('summary').filter(has_text='Notes (optional)').click()
+    notes.fill('  Weekly shop  ')
     save = page.get_by_role('button', name='Save expense')
     assert_layout(page, save, page.get_by_label('Amount (USD)'), page.get_by_label('Category'))
     if viewport['width'] == 320:
@@ -711,11 +714,13 @@ def test_manual_expense(url, browser, viewport):
     editor = page.get_by_role('region', name='Edit expense')
     expect(editor.get_by_label('Description')).to_have_value('Market supplies')
     expect(editor.get_by_label('Amount (USD)')).to_have_value('12.3')
+    expect(editor.get_by_label('Amount (USD)')).to_be_focused()
     expect(editor.get_by_label('Category')).to_have_value(category_id)
     expect(editor.get_by_label('Date', exact=True)).to_have_value('2024-02-29')
     expect(editor.get_by_label('Notes (optional)')).to_have_value('Weekly shop')
     editor.get_by_label('Description').fill('Discarded edit')
     editor.get_by_role('button', name='Cancel', exact=True).click()
+    expect(latest.get_by_role('button', name='Edit Market supplies')).to_be_focused()
     expect(latest.get_by_text('Market supplies')).to_be_visible()
     assert not changes
 
@@ -773,6 +778,13 @@ def test_manual_expense(url, browser, viewport):
     amount = quick_add.get_by_label('Amount (USD)')
     expect(amount).to_be_focused()
     expect(quick_add.get_by_label('Date', exact=True)).to_have_value(today)
+    if viewport['width'] == 320:
+        quick_save = quick_add.get_by_role('button', name='Save expense')
+        expect(quick_save).to_be_enabled()
+        quick_save.focus()
+        expect(quick_save).to_be_focused()
+        save_box = quick_save.bounding_box()
+        assert save_box['y'] + save_box['height'] <= navigation.bounding_box()['y']
     for description in ('Fresh bread', 'Fresh fruit'):
         amount.fill('.75')
         quick_add.get_by_label('Description').fill(description)
@@ -861,6 +873,7 @@ def test_manual_expense(url, browser, viewport):
     page.get_by_role('link', name='Import expenses').click()
     csv = page.get_by_role('region', name='Expense import')
     file_picker = csv.get_by_label('Expense file')
+    assert_layout(page, file_picker)
     header = 'Booking date,Cost,Merchant,Group,Notes\r\n'
     valid = '2024-02-29,10.05,"Bread, fresh",Food at home,"First line\nSecond line"\r\n'
 
@@ -994,7 +1007,12 @@ def test_manual_expense(url, browser, viewport):
 
     navigation.get_by_role('link', name='More').click()
     tools = page.get_by_role('region', name='Data and tools')
-    assert tools.get_by_role('link', name='Export data').bounding_box()['y'] < page.get_by_role('group', name='Appearance').bounding_box()['y']
+    export_box = tools.get_by_role('link', name='Export data').bounding_box()
+    appearance_box = page.get_by_role('group', name='Appearance').bounding_box()
+    if viewport['width'] < 960:
+        assert export_box['y'] < appearance_box['y']
+    else:
+        assert export_box['x'] < appearance_box['x']
     page.get_by_role('link', name='Export data').click()
     exports = page.get_by_role('region', name='Download Ledger data')
     download_csv = exports.get_by_role('button', name='Download CSV', exact=True)
@@ -1124,6 +1142,7 @@ def test_manual_expense(url, browser, viewport):
     page.get_by_role('link', name='Receipt review').click()
     receipt = page.get_by_role('region', name='Receipt image')
     image_file = receipt.get_by_label('Receipt image', exact=True)
+    assert_layout(page, image_file)
     image_file.set_input_files({'name': 'wrong.svg', 'mimeType': 'image/svg+xml', 'buffer': b'<svg/>'})
     expect(receipt.get_by_role('alert')).to_contain_text('Choose a JPEG, PNG, or WebP image')
     image_file.set_input_files({'name': 'synthetic.png', 'mimeType': 'image/png', 'buffer': receipt_png})
